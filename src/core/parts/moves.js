@@ -23,7 +23,7 @@ export const withDizzy = (move) => (e, dt, level, player) => {
   return move(e, dt, level, player);
 };
 
-export function flyerFeet(e) {
+function flyerFeet(e) {
   return e.homeY + e.bob * Math.sin(e.phase) + e.h / 2;
 }
 
@@ -68,6 +68,13 @@ export function hover(e, dt, level) {
   e.prevBottom = e.y;
   e.y = flyerFeet(e);
   e.anim += dt * (e.speed / 20);
+}
+
+export function bobIfFlying(e, dt) {
+  if (!e.fly) return;
+  e.phase += e.bobSpeed * dt;
+  e.prevBottom = e.y;
+  e.y = flyerFeet(e);
 }
 
 export function swimOrWalk(e, dt, level) {

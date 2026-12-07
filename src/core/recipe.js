@@ -16,3 +16,9 @@ export const inRoom = (update) => (e, dt, level, player) => {
   e.room ??= roomAt(level, e.x);
   return update(e, dt, level, player);
 };
+
+export const chain = (...updates) => (e, dt, level, player) => {
+  let result;
+  for (const update of updates) result = update(e, dt, level, player);
+  return result;
+};

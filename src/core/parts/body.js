@@ -18,3 +18,5 @@ export function baseEnemy(spec, w, h, speed) {
 }
 
 export const walker = (cfg) => (spec) => baseEnemy(spec, cfg.w, cfg.h, cfg.speed);
+
+export const still = (cfg) => (spec) => baseEnemy(spec, cfg.w, cfg.h, 0);

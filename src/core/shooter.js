@@ -4,15 +4,10 @@ export function shooterState(cfg, minVolley) {
   return { lives: cfg.lives, dizzy: 0, cooldown: cfg.fireEvery, winding: false, volleySize: minVolley, volleyHigh: false, nextHigh: false, shotsLeft: 0, gap: 0, overheadFor: 0 };
 }
 
-export function updateShooter(e, dt, level, player, rules) {
+export const volleyState = (rules) => () => shooterState(rules.cfg, rules.minVolley);
+
+export function volleyTick(e, dt, level, player, rules) {
   const { cfg } = rules;
-  e.anim += dt;
-  if (player && player.x !== e.x) e.dir = Math.sign(player.x - e.x);
-  if (e.dizzy > 0) {
-    e.dizzy = Math.max(0, e.dizzy - dt);
-    e.winding = false;
-    return null;
-  }
   if (!player) return null;
   if (!rules.inRange(e, level, player)) {
     e.winding = false;
@@ -51,6 +46,19 @@ export function updateShooter(e, dt, level, player, rules) {
   else e.gap = cfg.volleyGap + e.cooldown;
   return rules.shoot(e, player);
 }
+
+export function updateShooter(e, dt, level, player, rules) {
+  e.anim += dt;
+  if (player && player.x !== e.x) e.dir = Math.sign(player.x - e.x);
+  if (e.dizzy > 0) {
+    e.dizzy = Math.max(0, e.dizzy - dt);
+    e.winding = false;
+    return null;
+  }
+  return volleyTick(e, dt, level, player, rules);
+}
+
+export const volleys = (rules) => (e, dt, level, player) => updateShooter(e, dt, level, player, rules);
 
 export function hurtShooter(e, cfg) {
   e.lives -= 1;
