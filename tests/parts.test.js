@@ -1,11 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STEP, TILE, ROWS, FLYER, PLAYER, SKELETON, BONE } from '../src/config.js';
+import { STEP, TILE, ROWS, FLYER, PLAYER, SKELETON, BONE, MONKEY } from '../src/config.js';
 import { parseLevel, roomAt } from '../src/core/level.js';
 import { recipe, inRoom } from '../src/core/recipe.js';
 import { walker } from '../src/core/parts/body.js';
 import { flyer, withDizzy, patrol } from '../src/core/parts/moves.js';
-import { shrinkState, shrinks, twoLivesState, twoLives } from '../src/core/parts/toughness.js';
+import { shrinkState, shrinks, twoLivesState, twoLives, livesState, severalLives } from '../src/core/parts/toughness.js';
+import { chaser, chase, startArriving, reportChase } from '../src/core/parts/chase.js';
 import { shooterState, volleyTick } from '../src/core/shooter.js';
 import { aimedShot, sidewaysShot } from '../src/core/parts/shots.js';
 import { lobState, lobsBones } from '../src/core/parts/lob.js';
@@ -149,4 +150,62 @@ test('lobsBones takes its timing from its config', () => {
   assert.equal(e.room, level.rooms[0]);
   assert.ok(bones.every((step) => step > 48), `bone too early: ${bones}`);
   assert.ok(bones.length > 0, 'no bone by step 66');
+});
+
+const chaseFloor = (ROWS - 1) * TILE;
+const chaseLevel = () => parseLevel({ id: 'chase', map: castleMap(['C' + '.'.repeat(18) + 'G', '#'.repeat(20)]) });
+const chaseChicken = (x) => ({ x, y: chaseFloor, w: PLAYER.w, h: PLAYER.h, facing: 1, onGround: true, dead: false });
+const chaseRecipe = (cfg) => recipe({ body: chaser(cfg), parts: [() => livesState(MONKEY)], update: chase(cfg), onStomp: severalLives(MONKEY) });
+
+test('chase reports the event name it is given', () => {
+  const built = chaseRecipe({ ...MONKEY, arriveTiles: 4, event: 'testState' });
+  const e = built.create({ kind: 'monkey', x: 6.5 * TILE, y: chaseFloor });
+  built.update(e, STEP, chaseLevel(), chaseChicken(8.5 * TILE));
+  assert.equal(e.mode, 'awake');
+  assert.deepEqual(e.pending, [{ type: 'testState', state: 'awake', lives: e.lives, woke: true }]);
+});
+
+test('chase runs at the speed it is given', () => {
+  const built = chaseRecipe({ ...MONKEY, speed: 50, arriveTiles: 4, event: 'testState' });
+  const e = built.create({ kind: 'monkey', x: 6.5 * TILE, y: chaseFloor });
+  Object.assign(e, { mode: 'awake', inert: false });
+  built.update(e, STEP, chaseLevel(), chaseChicken(11.5 * TILE));
+  assert.equal(e.dir, 1);
+  assert.equal(e.vx, 50);
+});
+
+test('startArriving uses the arrive delay it is given', () => {
+  const e = { mode: 'awake', hidden: false, inert: false, arriveTimer: 0, dizzy: 0.5, vx: 50, vy: -20 };
+  startArriving(e, { arriveDelay: 2 });
+  assert.deepEqual(e, { mode: 'arriving', hidden: true, inert: true, arriveTimer: 2, dizzy: 0, vx: 0, vy: 0 });
+});
+
+test('reportChase reports hits under the event name it is given', () => {
+  const e = { lives: 3, pending: [] };
+  const report = reportChase({ event: 'testState' });
+  report(e, 'hurt');
+  e.lives = 0;
+  report(e, 'defeated');
+  assert.deepEqual(e.pending, [
+    { type: 'testState', state: 'awake', lives: 3 },
+    { type: 'testState', state: 'dead', lives: 0 },
+  ]);
+});
+
+test('severalLives bounces while dizzy, hurts, and defeats at zero', () => {
+  const e = { ...livesState({ lives: 2 }), alive: true };
+  assert.deepEqual(e, { lives: 2, dizzy: 0, alive: true });
+  const hits = [];
+  const stomp = severalLives({ dizzyTime: 0.4 }, { onHit: (who, result) => hits.push([who, result]) });
+  assert.equal(stomp(e), 'hurt');
+  assert.equal(e.lives, 1);
+  assert.equal(e.dizzy, 0.4);
+  assert.equal(stomp(e), 'bounce');
+  assert.equal(e.lives, 1);
+  assert.equal(e.alive, true);
+  e.dizzy = 0;
+  assert.equal(stomp(e), 'defeated');
+  assert.equal(e.lives, 0);
+  assert.equal(e.alive, false);
+  assert.deepEqual(hits, [[e, 'hurt'], [e, 'defeated']]);
 });
