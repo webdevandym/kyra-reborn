@@ -137,6 +137,7 @@ export function parseLevel(def) {
 
   portals.sort((a, b) => a.x - b.x);
   savepoints.sort((a, b) => a.x - b.x);
+  steps.sort((a, b) => a.x - b.x);
   if (!spawn) throw new Error(`${id}: missing chicken start 'C'`);
   if (!goal) throw new Error(`${id}: missing green crystal 'G'`);
   if (theme === 'sea' && !enemies.some((e) => e.kind === 'shark')) throw new Error(`${id}: a sea level needs a shark 'H'`);

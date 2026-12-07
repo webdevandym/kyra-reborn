@@ -39,10 +39,16 @@ test('a valid space map parses with three rooms, two portals, two savepoints, an
   assert.deepEqual(level.bubbles, [{ id: '29,9', x: 29.5 * TILE, y: 9.5 * TILE }]);
   assert.deepEqual(level.teals, [{ id: '4,10', x: 4.5 * TILE, y: 10.5 * TILE }]);
   assert.deepEqual(level.steps, [
-    { id: '17,9', col: 17, row: 9, x: 17 * TILE, y: 9 * TILE, w: 2 * TILE },
     { id: '14,10', col: 14, row: 10, x: 14 * TILE, y: 10 * TILE, w: 2 * TILE },
+    { id: '17,9', col: 17, row: 9, x: 17 * TILE, y: 9 * TILE, w: 2 * TILE },
   ]);
   assert.deepEqual(level.planets, []);
+});
+
+test('space steps are listed left to right even when the second one is on a higher row', () => {
+  const level = space();
+  assert.ok(level.steps[0].x < level.steps[1].x);
+  assert.ok(level.steps[1].y < level.steps[0].y);
 });
 
 test('each run of F is one falling step and F is not a tile', () => {
