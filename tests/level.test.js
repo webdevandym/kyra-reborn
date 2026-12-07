@@ -114,7 +114,7 @@ test('parseLevel passes theme through, defaults it to meadow and rejects unknown
   assert.equal(testLevel(['C.G', '###']).theme, 'meadow');
   assert.equal(testLevel(['C.G', '###'], { theme: 'sky' }).theme, 'sky');
   assert.equal(castle().theme, 'castle');
-  assert.throws(() => testLevel(['C.G', '###'], { theme: 'space' }), /unknown theme 'space'/);
+  assert.throws(() => testLevel(['C.G', '###'], { theme: 'lava' }), /unknown theme 'lava'/);
 });
 
 test('parseLevel rejects malformed maps with a message naming the problem', () => {
