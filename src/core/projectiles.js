@@ -1,4 +1,4 @@
-import { TILE, BONE, SHELL, FIREBALL, CONE, STICK, BALL } from '../config.js';
+import { TILE, BONE, SHELL, FIREBALL, CONE, STICK, BALL, METEOR } from '../config.js';
 import { tileAt } from './level.js';
 
 function flyStraight(f, dt, level, size) {
@@ -48,6 +48,11 @@ export const PROJECTILES = {
     event: 'cone',
     size: CONE.size,
     move: (f, dt, level) => flyStraight(f, dt, level, CONE.size),
+  },
+  meteor: {
+    event: 'meteor',
+    size: METEOR.size,
+    move: (f, dt, level) => flyStraight(f, dt, level, METEOR.size),
   },
   stick: {
     event: 'stickThrow',

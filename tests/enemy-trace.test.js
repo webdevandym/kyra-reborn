@@ -2,7 +2,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { TILE, STEP, ROWS, PLAYER, GHOST, MONKEY, GRANDMA, SNAKE, SHARK, SKELETON } from '../src/config.js';
+import { TILE, STEP, ROWS, PLAYER, GHOST, MONKEY, GRANDMA, SNAKE, SHARK, SKELETON, WORM, MICROBE, REDBALL } from '../src/config.js';
 import { createEnemy, updateEnemy, stompEnemy } from '../src/core/enemies.js';
 import { startArriving } from '../src/core/monkey.js';
 import { PROJECTILES } from '../src/core/projectiles.js';
@@ -451,6 +451,70 @@ function grandmaLosesFoeScenario() {
   };
 }
 
+const hopStarts = (result) => stepsWhere(result, (e, t) => e.vy < 0 && result.ticks[t.step - 2]?.e.onGround);
+
+function microbeScenario(shape, stomps) {
+  const [first, second] = Object.keys(stomps).map(Number);
+  const name = `microbe ${shape} hops, shrinks and is defeated`;
+  return {
+    name,
+    steps: 900,
+    make: () => ({
+      level: arena({ cols: 15, walls: [1, 13] }),
+      e: createEnemy(at('microbe', 7, { shape })),
+      steps: 900,
+      stomps,
+      check(result) {
+        const { ticks, created } = result;
+        const size = MICROBE[shape];
+        assert.deepEqual([created.shape, created.w, created.h, created.speed, created.size], [shape, size.w, size.h, MICROBE.bigSpeed, 'big']);
+        assert.equal(tickAt(result, first - 1).size, 'big');
+        const shrunk = tickAt(result, first);
+        assert.deepEqual([shrunk.size, shrunk.w, shrunk.h, shrunk.speed, shrunk.dizzy], ['small', MICROBE.smallW, MICROBE.smallH, MICROBE.smallSpeed, MICROBE.dizzyTime]);
+        assert.ok(tickAt(result, first).onGround && tickAt(result, second).onGround, `${name}: stomped while grounded`);
+        assert.ok(tickAt(result, second - 1).alive, `${name}: alive before the last stomp`);
+        assert.equal(tickAt(result, second).alive, false, `${name}: defeated`);
+        const hops = hopStarts(result);
+        assert.ok(hops.some((step) => step < first) && hops.some((step) => step > first && step < second), `${name}: hopped before and after shrinking (${hops})`);
+        assert.ok(hops.every((step) => tickAt(result, step).dizzy === 0), `${name}: never hopped while dizzy`);
+        assert.ok(ticks.every((t) => t.e.y <= FLOOR), `${name}: never below its floor`);
+        assert.ok(FLOOR - Math.min(...ticks.map((t) => t.e.y)) > 60, `${name}: hopped clear of the floor`);
+        assert.ok(turns(result) >= 2, `${name}: turned ${turns(result)} times`);
+        assert.ok(ticks.every((t) => t.e.x >= 2 * TILE + t.e.w / 2 - 0.01 && t.e.x <= 13 * TILE - t.e.w / 2 + 0.01), `${name}: stayed between its walls`);
+      },
+    }),
+  };
+}
+
+function redBallScenario(fly) {
+  const level = arena({ cols: 31, blocks: { 15: 4 } });
+  const e = createEnemy({ kind: 'redball', x: colX(15), y: FLOOR - 4 * TILE, ...(fly && { fly: true }) });
+  const centreY = fly ? e.homeY : e.y - e.h / 2;
+  const chicken = (step) => {
+    const x = within(step, 401, 1000) ? e.x : e.x + 3 * TILE;
+    const y = centreY + (within(step, 701, 1000) ? -3 : 3) * TILE + PLAYER.h / 2;
+    return chickenAt(x, y, { facing: 1, onGround: false });
+  };
+  return {
+    level,
+    e,
+    steps: 1200,
+    chicken,
+    stomps: { 1100: 'defeated' },
+    check(result) {
+      const before = shotsOf(result, 'meteor').filter((t) => t.step < 1100);
+      assert.ok(before.length >= 6, `meteors before the stomp: ${before.length}`);
+      assert.equal(REDBALL.lives, 1);
+      assert.ok(before.some((t) => t.shot.vx === 0 && t.shot.vy > 0 && within(t.step, 401, 700)), 'straight down at a chicken below');
+      assert.ok(before.some((t) => t.shot.vx === 0 && t.shot.vy < 0 && within(t.step, 701, 1000)), 'straight up at a chicken overhead');
+      assert.ok(result.ticks.some((t) => within(t.step, 701, 1000) && t.e.overheadFor >= REDBALL.overheadDelay), 'a chicken overhead for longer than the delay');
+      assert.equal(tickAt(result, 1100).alive, false);
+      const ys = result.ticks.map((t) => t.e.y);
+      assert.equal(Math.max(...ys) - Math.min(...ys) > 5, fly, 'only the floating one bobs');
+    },
+  };
+}
+
 const SCENARIOS = [
   patrols(
     'carrot patrols walls, a ledge and a one-way run',
@@ -571,6 +635,22 @@ const SCENARIOS = [
   { name: 'grandma idles without a chicken in her room', steps: 900, make: grandmaIdleScenario },
   { name: 'skeleton loses the chicken mid wind-up', steps: 500, make: skeletonLosesChickenScenario },
   { name: 'grandma loses her foe mid wind-up', steps: 700, make: grandmaLosesFoeScenario },
+  patrols('worm crawls, turns at a ledge and is stomped', 1800, () => ({ level: arena({ cols: 12, pits: [1, 2], walls: [10] }), e: createEnemy(at('worm', 6)) }), {
+    stomps: { 1700: 'defeated' },
+    minTurns: 3,
+    check(result) {
+      assert.deepEqual([result.created.w, result.created.h, result.created.speed], [WORM.w, WORM.h, WORM.speed]);
+      assert.ok(result.ticks.every((t) => t.e.x >= 3 * TILE), 'never past the ledge');
+      assert.ok(stepsWhere(result, (e) => e.x < 3 * TILE + TILE / 2).length > 0, 'reached the ledge');
+      assert.ok(stepsWhere(result, (e) => e.hitWall !== 0).length > 0, 'met the wall');
+      assert.equal(tickAt(result, 1699).alive, true);
+      assert.equal(tickAt(result, 1700).alive, false);
+    },
+  }),
+  microbeScenario('square', { 400: 'shrunk', 700: 'defeated' }),
+  microbeScenario('tall', { 450: 'shrunk', 750: 'defeated' }),
+  { name: 'red ball on the ground full state', steps: 1200, make: () => redBallScenario(false) },
+  { name: 'red ball floating full state', steps: 1200, make: () => redBallScenario(true) },
 ];
 
 let golden = null;

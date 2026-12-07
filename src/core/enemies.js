@@ -1,11 +1,11 @@
-import { TILE, CARROT, ZOMBIE, PROPELLER, BEE, RULES, STAR, BAT, RAT, SKELETON, GHOST, SPIDER, FIREBALL, BONE, DOLPHIN, FISH, SHARK, SHELL, RABBIT, DEER, SNAKE, CONE } from '../config.js';
+import { TILE, CARROT, ZOMBIE, PROPELLER, BEE, RULES, STAR, BAT, RAT, SKELETON, GHOST, SPIDER, FIREBALL, BONE, DOLPHIN, FISH, SHARK, SHELL, RABBIT, DEER, SNAKE, CONE, WORM, MICROBE, REDBALL, METEOR } from '../config.js';
 import { roomAt } from './level.js';
 import { volleyState, volleys, stompShooter } from './shooter.js';
 import { monkey } from './monkey.js';
 import { grandma } from './grandma.js';
 import { recipe, inRoom, chain } from './recipe.js';
-import { walker, still } from './parts/body.js';
-import { patrol, withDizzy, flyer, hover, bobIfFlying, swimOrWalk, swooper, swoop, shyGhost, shyFloat } from './parts/moves.js';
+import { walker, still, baseEnemy } from './parts/body.js';
+import { patrol, withDizzy, flyer, hover, bobIfFlying, swimOrWalk, swooper, swoop, shyGhost, shyFloat, hopState, hops } from './parts/moves.js';
 import { defeat, oneHit, shrinkState, shrinks, twoLivesState, twoLives } from './parts/toughness.js';
 import { aimedShot, sidewaysShot } from './parts/shots.js';
 import { lobState, lobsBones, resetLob } from './parts/lob.js';
@@ -166,6 +166,44 @@ const snake = recipe({
   onStomp: (e) => stompShooter(e, SNAKE, defeat),
 });
 
+const worm = recipe({
+  body: walker(WORM),
+  update: patrol,
+  onStomp: oneHit,
+});
+
+const microbe = recipe({
+  body(spec) {
+    const shape = spec.shape ?? 'square';
+    return { ...baseEnemy(spec, MICROBE[shape].w, MICROBE[shape].h, MICROBE.bigSpeed), shape };
+  },
+  parts: [shrinkState, hopState(MICROBE)],
+  update: withDizzy(chain(hops(MICROBE), patrol)),
+  onStomp: shrinks(MICROBE),
+});
+
+const REDBALL_RULES = {
+  cfg: REDBALL,
+  minVolley: 1,
+  maxVolley: 3,
+  inRange(e, level, player) {
+    const rows = Math.abs(player.y - player.h / 2 - (e.y - e.h / 2)) / TILE;
+    return !player.dead && roomAt(level, player.x) === e.room && Math.abs(player.x - e.x) <= REDBALL.maxRange * TILE && rows <= REDBALL.reachRows;
+  },
+  overhead: (e, level, player) => player.y < e.y - e.h && Math.abs(player.x - e.x) <= REDBALL.overhead * TILE,
+  shoot: (e, player) => aimedShot(e, player, 'meteor', METEOR),
+};
+
+const floatingRedBall = flyer({ ...REDBALL, speed: 0, range: 0 });
+const sittingRedBall = still(REDBALL);
+
+const redball = recipe({
+  body: (spec) => (spec.fly ? floatingRedBall(spec) : sittingRedBall(spec)),
+  parts: [volleyState(REDBALL_RULES), (e, spec) => ({ room: null, fly: Boolean(spec.fly) })],
+  update: inRoom(chain(bobIfFlying, volleys(REDBALL_RULES))),
+  onStomp: (e) => stompShooter(e, REDBALL, defeat),
+});
+
 export const ENEMY_KINDS = {
   dolphin,
   fish,
@@ -185,6 +223,9 @@ export const ENEMY_KINDS = {
   snake,
   monkey,
   grandma,
+  worm,
+  microbe,
+  redball,
 };
 
 export function createEnemy(spec) {
