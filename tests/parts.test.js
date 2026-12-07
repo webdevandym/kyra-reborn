@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STEP } from '../src/config.js';
-import { recipe } from '../src/core/recipe.js';
+import { STEP, TILE, FLYER } from '../src/config.js';
+import { parseLevel, roomAt } from '../src/core/level.js';
+import { recipe, inRoom } from '../src/core/recipe.js';
 import { walker } from '../src/core/parts/body.js';
-import { withDizzy } from '../src/core/parts/moves.js';
+import { flyer, withDizzy } from '../src/core/parts/moves.js';
 import { shrinkState, shrinks, twoLivesState, twoLives } from '../src/core/parts/toughness.js';
+import { castleMap } from './helpers.js';
 
 test('recipe builds one flat enemy from its body, then each part in order', () => {
   const built = recipe({
@@ -74,4 +76,30 @@ test('twoLives hurts once, then defeats, and reports each result', () => {
   assert.deepEqual(results, ['hurt', 'defeated']);
   assert.equal(e.alive, false);
   assert.deepEqual(hits, [[e, 'hurt'], [e, 'defeated']]);
+});
+
+test('flyer takes range, bob and lift from its config', () => {
+  const x = 4 * TILE + 10;
+  const e = flyer({ w: 30, h: 20, speed: 40, range: 2, bob: 10, bobPeriod: 1, lift: 5 })({ kind: 'x', x, y: 9 * TILE });
+  assert.equal(e.homeX, x);
+  assert.equal(e.homeY, 9 * TILE - TILE / 2 - 5);
+  assert.equal(e.range, 2 * TILE);
+  assert.equal(e.bob, 10);
+  assert.equal(e.bobSpeed, 2 * Math.PI);
+  assert.equal(e.phase, 4 * FLYER.phasePerCol);
+  assert.equal(e.onGround, false);
+  assert.equal(e.y, e.homeY + 10 * Math.sin(e.phase) + 10);
+  assert.equal(e.prevBottom, e.y);
+});
+
+test('inRoom finds the room once, from the enemy x', () => {
+  const level = parseLevel({ id: 'two-rooms', map: castleMap(['C' + '.'.repeat(18) + 'G', '#'.repeat(20)], [10]) });
+  const update = inRoom((e, dt, lvl, player) => [e.room, dt, lvl, player]);
+  const e = { x: 3 * TILE };
+  assert.deepEqual(update(e, STEP, level, 'player'), [level.rooms[0], STEP, level, 'player']);
+  assert.equal(e.room, level.rooms[0]);
+  e.x = 15 * TILE;
+  assert.equal(roomAt(level, e.x), level.rooms[1]);
+  update(e, STEP, level, 'player');
+  assert.equal(e.room, level.rooms[0]);
 });

@@ -1,12 +1,12 @@
-import { TILE, STEP, CARROT, ZOMBIE, PROPELLER, BEE, FLYER, RULES, STAR, BAT, RAT, SKELETON, GHOST, SPIDER, FIREBALL, BONE, DOLPHIN, FISH, SHARK, SHELL, RABBIT, DEER, SNAKE, CONE } from '../config.js';
-import { tileAt, roomAt } from './level.js';
+import { TILE, STEP, CARROT, ZOMBIE, PROPELLER, BEE, RULES, STAR, BAT, RAT, SKELETON, GHOST, SPIDER, FIREBALL, BONE, DOLPHIN, FISH, SHARK, SHELL, RABBIT, DEER, SNAKE, CONE } from '../config.js';
+import { roomAt } from './level.js';
 import { shooterState, updateShooter, stompShooter } from './shooter.js';
 import { aim8 } from './aim.js';
 import { monkey } from './monkey.js';
 import { grandma } from './grandma.js';
-import { recipe } from './recipe.js';
+import { recipe, inRoom } from './recipe.js';
 import { baseEnemy, walker } from './parts/body.js';
-import { patrol, withDizzy } from './parts/moves.js';
+import { patrol, withDizzy, flyer, flyerFeet, hover, swimOrWalk, swooper, swoop, shyGhost, shyFloat } from './parts/moves.js';
 import { defeat, oneHit, shrinkState, shrinks, twoLivesState, twoLives } from './parts/toughness.js';
 
 function dizzyPatrol(e, dt, level) {
@@ -116,141 +116,29 @@ const skeleton = {
   },
 };
 
-const EPS = 0.001;
+const propeller = recipe({
+  body: flyer(PROPELLER),
+  update: hover,
+  onStomp: oneHit,
+});
 
-function flyerFeet(e) {
-  return e.homeY + e.bob * Math.sin(e.phase) + e.h / 2;
-}
+const bee = recipe({
+  body: flyer(BEE),
+  update: hover,
+  onStomp: oneHit,
+});
 
-function envelopeBlocked(e, level, col) {
-  const rowTop = Math.floor((e.homeY - e.bob - e.h / 2) / TILE);
-  const rowBottom = Math.floor((e.homeY + e.bob + e.h / 2 - EPS) / TILE);
-  for (let row = rowTop; row <= rowBottom; row++) {
-    if (tileAt(level, col, row) === 'solid') return true;
-  }
-  return false;
-}
+const bat = recipe({
+  body: swooper(BAT),
+  update: swoop(BAT),
+  onStomp: oneHit,
+});
 
-function hover(e, dt, level) {
-  e.phase += e.bobSpeed * dt;
-  let x = e.x + e.dir * e.speed * dt;
-  const col = e.dir > 0 ? Math.floor((x + e.w / 2 - EPS) / TILE) : Math.floor((x - e.w / 2) / TILE);
-  if (envelopeBlocked(e, level, col)) {
-    x = e.dir > 0 ? col * TILE - e.w / 2 : (col + 1) * TILE + e.w / 2;
-    e.dir = -e.dir;
-  } else if (Math.abs(x - e.homeX) >= e.range) {
-    x = e.homeX + Math.sign(x - e.homeX) * e.range;
-    e.dir = -e.dir;
-  }
-  e.x = x;
-  e.vx = e.dir * e.speed;
-  e.prevBottom = e.y;
-  e.y = flyerFeet(e);
-  e.anim += dt * (e.speed / 20);
-}
-
-function flyer(cfg) {
-  return {
-    create(spec) {
-      const e = {
-        ...baseEnemy(spec, cfg.w, cfg.h, cfg.speed),
-        onGround: false,
-        homeX: spec.x,
-        homeY: spec.y - TILE / 2 - cfg.lift,
-        range: cfg.range * TILE,
-        bob: cfg.bob,
-        bobSpeed: (Math.PI * 2) / cfg.bobPeriod,
-        phase: Math.floor(spec.x / TILE) * FLYER.phasePerCol,
-      };
-      e.y = flyerFeet(e);
-      e.prevBottom = e.y;
-      return e;
-    },
-    update: hover,
-    onStomp: defeat,
-  };
-}
-
-function placeSwoop(e) {
-  const c = Math.cos(e.phase);
-  e.x = e.homeX + BAT.range * TILE * Math.sin(e.phase);
-  e.y = e.topFeet + BAT.dip * c * c;
-  e.vx = BAT.range * TILE * ((2 * Math.PI) / BAT.period) * c;
-  if (e.vx !== 0) e.dir = Math.sign(e.vx);
-}
-
-const bat = {
-  create(spec) {
-    const e = {
-      ...baseEnemy(spec, BAT.w, BAT.h, 0),
-      onGround: false,
-      homeX: spec.x,
-      topFeet: spec.y - TILE / 2 + BAT.h / 2,
-      phase: Math.floor(spec.x / TILE) * FLYER.phasePerCol,
-    };
-    placeSwoop(e);
-    e.prevBottom = e.y;
-    return e;
-  },
-  update(e, dt) {
-    e.phase += (2 * Math.PI * dt) / BAT.period;
-    e.prevBottom = e.y;
-    placeSwoop(e);
-    e.anim += dt * 6;
-  },
-  onStomp: defeat,
-};
-
-const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
-
-function moveToward(e, tx, ty, step) {
-  const dx = tx - e.x;
-  const dy = ty - e.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist <= step) {
-    e.x = tx;
-    e.y = ty;
-  } else {
-    e.x += (dx / dist) * step;
-    e.y += (dy / dist) * step;
-  }
-}
-
-function shyFloat(e, dt, level, player) {
-  e.room ??= roomAt(level, e.homeX);
-  e.clock += dt;
-  const x0 = e.x;
-  const y0 = e.y;
-  const active = Boolean(player) && !player.dead && roomAt(level, player.x) === e.room && Math.abs(player.x - e.x) <= GHOST.sight * TILE;
-  const lookedAt = active && player.facing === (Math.sign(e.x - player.x) || player.facing);
-  e.shy = lookedAt;
-  if (active && !lookedAt) moveToward(e, player.x, player.y - player.h / 2 + e.h / 2, e.speed * dt);
-  else if (!active) moveToward(e, e.homeX, e.homeY, e.speed * dt);
-  e.x = clamp(e.x, Math.max(e.homeX - GHOST.leash * TILE, e.room.left + e.w / 2), Math.min(e.homeX + GHOST.leash * TILE, e.room.right - e.w / 2));
-  e.y = clamp(e.y, TILE + e.h, level.height - 2 * TILE);
-  e.prevBottom = y0;
-  if (e.x !== x0) e.dir = Math.sign(e.x - x0);
-  if (e.x !== x0 || e.y !== y0) e.trail.push({ x: e.x, y: e.y, t: e.clock });
-  while (e.trail.length && e.clock - e.trail[0].t > GHOST.trail) e.trail.shift();
-  e.anim += dt;
-}
-
-const ghost = {
-  create: (spec) => ({
-    ...baseEnemy(spec, GHOST.w, GHOST.h, GHOST.speed),
-    onGround: false,
-    homeX: spec.x,
-    homeY: spec.y - TILE / 2 + GHOST.h / 2,
-    y: spec.y - TILE / 2 + GHOST.h / 2,
-    prevBottom: spec.y - TILE / 2 + GHOST.h / 2,
-    shy: false,
-    clock: 0,
-    trail: [],
-    room: null,
-  }),
-  update: shyFloat,
-  onStomp: defeat,
-};
+const ghost = recipe({
+  body: shyGhost(GHOST),
+  update: inRoom(shyFloat(GHOST)),
+  onStomp: oneHit,
+});
 
 function spiderShot(e) {
   return {
@@ -281,25 +169,27 @@ const spider = {
   onStomp: (e) => stompShooter(e, SPIDER, defeat),
 };
 
-const dolphinLives = twoLife(DOLPHIN);
-const swimmingDolphin = flyer({ ...DOLPHIN, range: DOLPHIN.swimRange });
-const swimmingFish = flyer({ ...FISH, range: FISH.swimRange });
-
-const dolphin = {
-  create: (spec) => (spec.swim ? { ...swimmingDolphin.create(spec), lives: 2, dizzy: 0, swim: true } : { ...dolphinLives.create(spec), swim: false }),
-  update(e, dt, level) {
-    e.dizzy = Math.max(0, e.dizzy - dt);
-    if (e.swim) hover(e, dt, level);
-    else patrol(e, dt, level);
-  },
-  onStomp: dolphinLives.onStomp,
+const swimmer = (cfg) => {
+  const swimming = flyer({ ...cfg, range: cfg.swimRange });
+  const walking = walker(cfg);
+  return (spec) => (spec.swim ? swimming(spec) : walking(spec));
 };
 
-const fish = {
-  create: (spec) => (spec.swim ? { ...swimmingFish.create(spec), swim: true } : { ...baseEnemy(spec, FISH.w, FISH.h, FISH.speed), swim: false }),
-  update: (e, dt, level) => (e.swim ? hover(e, dt, level) : patrol(e, dt, level)),
-  onStomp: defeat,
-};
+const swimFlag = (e, spec) => ({ swim: Boolean(spec.swim) });
+
+const dolphin = recipe({
+  body: swimmer(DOLPHIN),
+  parts: [twoLivesState, swimFlag],
+  update: withDizzy(swimOrWalk),
+  onStomp: twoLives(DOLPHIN),
+});
+
+const fish = recipe({
+  body: swimmer(FISH),
+  parts: [swimFlag],
+  update: swimOrWalk,
+  onStomp: oneHit,
+});
 
 const sharkOverhead = (e, player) => Math.abs(player.x - e.x) <= SHARK.overhead * TILE && player.y < e.y - e.h;
 
@@ -354,7 +244,7 @@ const hoveringSnake = flyer({ ...SNAKE, speed: 0, range: 0 });
 
 const snake = {
   create: (spec) => ({
-    ...(spec.fly ? hoveringSnake.create(spec) : baseEnemy(spec, SNAKE.w, SNAKE.h, 0)),
+    ...(spec.fly ? hoveringSnake(spec) : baseEnemy(spec, SNAKE.w, SNAKE.h, 0)),
     ...shooterState(SNAKE, SNAKE_RULES.minVolley),
     room: null,
     fly: Boolean(spec.fly),
@@ -377,8 +267,8 @@ export const ENEMY_KINDS = {
   shark,
   carrot,
   zombie,
-  propeller: flyer(PROPELLER),
-  bee: flyer(BEE),
+  propeller,
+  bee,
   star,
   bat,
   rat,

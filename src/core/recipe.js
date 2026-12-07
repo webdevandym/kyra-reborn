@@ -1,3 +1,5 @@
+import { roomAt } from './level.js';
+
 export function recipe({ body, parts = [], update, onStomp }) {
   return {
     create(spec) {
@@ -9,3 +11,8 @@ export function recipe({ body, parts = [], update, onStomp }) {
     onStomp,
   };
 }
+
+export const inRoom = (update) => (e, dt, level, player) => {
+  e.room ??= roomAt(level, e.x);
+  return update(e, dt, level, player);
+};
