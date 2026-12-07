@@ -3,6 +3,8 @@ import { roomAt } from './level.js';
 import { volleyState, volleys, stompShooter } from './shooter.js';
 import { monkey } from './monkey.js';
 import { grandma } from './grandma.js';
+import { alien } from './alien.js';
+import { squad } from './squad.js';
 import { recipe, inRoom, chain } from './recipe.js';
 import { walker, still, baseEnemy } from './parts/body.js';
 import { patrol, withDizzy, flyer, hover, bobIfFlying, swimOrWalk, swooper, swoop, shyGhost, shyFloat, hopState, hops } from './parts/moves.js';
@@ -205,6 +207,8 @@ export const ENEMY_KINDS = {
   worm,
   microbe,
   redball,
+  alien,
+  squad,
 };
 
 export function createEnemy(spec) {

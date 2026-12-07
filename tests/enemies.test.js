@@ -24,7 +24,7 @@ function track(e, level, steps) {
 }
 
 test('the registry knows every ground and flying kind and rejects unknown kinds', () => {
-  assert.deepEqual(Object.keys(ENEMY_KINDS).sort(), ['bat', 'bee', 'carrot', 'deer', 'dolphin', 'fish', 'ghost', 'grandma', 'microbe', 'monkey', 'propeller', 'rabbit', 'rat', 'redball', 'shark', 'skeleton', 'snake', 'spider', 'star', 'worm', 'zombie']);
+  assert.deepEqual(Object.keys(ENEMY_KINDS).sort(), ['alien', 'bat', 'bee', 'carrot', 'deer', 'dolphin', 'fish', 'ghost', 'grandma', 'microbe', 'monkey', 'propeller', 'rabbit', 'rat', 'redball', 'shark', 'skeleton', 'snake', 'spider', 'squad', 'star', 'worm', 'zombie']);
   assert.throws(() => createEnemy({ kind: 'dragon', x: 0, y: 0 }), /unknown enemy kind 'dragon'/);
 });
 

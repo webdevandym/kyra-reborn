@@ -2,9 +2,11 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { TILE, STEP, ROWS, PLAYER, GHOST, MONKEY, GRANDMA, SNAKE, SHARK, SKELETON, WORM, MICROBE, REDBALL } from '../src/config.js';
+import { TILE, STEP, ROWS, PLAYER, GHOST, MONKEY, GRANDMA, SNAKE, SHARK, SKELETON, WORM, MICROBE, REDBALL, ALIEN, SQUAD } from '../src/config.js';
 import { createEnemy, updateEnemy, stompEnemy } from '../src/core/enemies.js';
 import { startArriving } from '../src/core/monkey.js';
+import { alienArrives, alienFollows } from '../src/core/alien.js';
+import { emergeFrom } from '../src/core/squad.js';
 import { PROJECTILES } from '../src/core/projectiles.js';
 import { parseLevel } from '../src/core/level.js';
 
@@ -515,6 +517,172 @@ function redBallScenario(fly) {
   };
 }
 
+function alienScenario() {
+  const level = arena({ cols: 40, blocks: { 9: 2 } });
+  const e = createEnemy(at('alien', 5));
+  const x = (step) => {
+    if (step <= 100) return colX(12);
+    if (step <= 260) return lerp(colX(12), colX(8), (step - 100) / 112);
+    if (step <= 800) return lerp(colX(8), colX(30), (step - 260) / 540);
+    return colX(30) + 4 * TILE * Math.sin((2 * Math.PI * (step - 800)) / 400);
+  };
+  const hurts = [900, 1300, 1700, 2100];
+  return {
+    level,
+    e,
+    steps: 2600,
+    chicken: (step) => chickenAt(x(step), FLOOR, { facing: step <= 100 ? -1 : 1 }),
+    stomps: { 900: 'hurt', 901: 'bounce', 1300: 'hurt', 1700: 'hurt', 2100: 'hurt', 2500: 'defeated' },
+    check(result) {
+      const { ticks } = result;
+      const modes = ticks.map((t) => t.e.mode);
+      assert.equal(modes[0], 'asleep');
+      assert.ok(modes.indexOf('awake') > 100, 'stayed asleep while the chicken was out of range');
+      assert.ok(stepsWhere(result, (e) => e.mode === 'arriving').length === 0, 'never had to arrive');
+      assert.ok(hopStarts(result).length >= 3, `hopped ${hopStarts(result).length} times`);
+      assert.ok(stepsWhere(result, (e) => e.x > colX(9)).length > 0, 'got over the step');
+      const events = ticks.flatMap((t) => t.e.pending);
+      assert.ok(events.some((p) => p.type === 'alienState' && p.woke === true), 'woke event');
+      assert.deepEqual(events.filter((p) => !p.woke).map((p) => [p.type, p.state, p.lives]), [...[4, 3, 2, 1].map((n) => ['alienState', 'awake', n]), ['alienState', 'dead', 0]]);
+      const plasma = shotsOf(result, 'plasma');
+      assert.ok(plasma.length >= 4, `plasma: ${plasma.length}`);
+      assert.ok(plasma.every((t) => t.e.mode === 'awake' && t.e.dizzy === 0), 'never fired asleep or dizzy');
+      for (const stomp of hurts) {
+        const end = ticks.find((t) => t.step > stomp && t.e.dizzy === 0).step;
+        assert.ok(Math.abs(end - stomp - ALIEN.dizzyTime / STEP) <= 1, `dizzy from ${stomp} to ${end}`);
+      }
+      assert.equal(tickAt(result, 2500).alive, false);
+    },
+  };
+}
+
+function alienPitScenario() {
+  const level = arena({ cols: 60, pits: [44, 45, 46, 47, 48] });
+  const e = createEnemy(at('alien', 40));
+  return {
+    level,
+    e,
+    steps: 1000,
+    chicken: (step) => (step <= 2 ? chickenAt(colX(41)) : chickenAt(colX(53))),
+    before: { 700: (a) => alienArrives(a) },
+    check(result) {
+      const { ticks } = result;
+      assert.deepEqual(compress(ticks.map((t) => t.e.mode)), ['awake', 'arriving', 'awake', 'arriving', 'awake']);
+      assert.ok(ticks.every((t) => t.e.alive), 'a pit is never a free kill');
+      assert.ok(ticks.some((t) => t.e.y - t.e.h > level.height), 'it fell out of the map');
+      assert.ok(ticks.filter((t) => t.e.mode === 'arriving').every((t) => t.e.hidden && t.e.inert && !t.shot), 'hidden, inert and silent while arriving');
+      const landed = ticks.find((t, i) => i && t.e.mode === 'awake' && ticks[i - 1].e.mode === 'arriving').e;
+      assert.deepEqual([landed.x, landed.y], [colX(49), FLOOR]);
+      const last = ticks[ticks.length - 1].e;
+      assert.deepEqual([last.mode, last.hidden, last.alive], ['awake', false, true]);
+      assert.ok(Math.abs(last.x - colX(53)) <= ALIEN.speed * STEP * 2, 'beside the chicken');
+    },
+  };
+}
+
+function alienDeadChickenScenario() {
+  const level = arena({ cols: 40 });
+  const e = createEnemy(at('alien', 10));
+  return {
+    level,
+    e,
+    steps: 1000,
+    chicken: (step) => chickenAt(colX(step <= 2 ? 11 : 30), FLOOR, { dead: within(step, 301, 700) }),
+    before: { 500: (a) => alienArrives(a) },
+    check(result) {
+      assert.equal(tickAt(result, 1).mode, 'awake');
+      const halted = tickAt(result, 301);
+      for (let step = 302; step < 500; step++) {
+        const t = tickAt(result, step);
+        assert.deepEqual([t.mode, t.vx, t.x], ['awake', 0, halted.x], `it stops for a dead chicken at step ${step}`);
+      }
+      for (let step = 500; step <= 700; step++) {
+        const t = tickAt(result, step);
+        assert.deepEqual([t.mode, t.hidden, t.inert], ['arriving', true, true], `it waits hidden at step ${step}`);
+      }
+      assert.ok(result.ticks.every((t) => !t.shot || !within(t.step, 301, 700)), 'no plasma at a dead chicken');
+      const back = tickAt(result, 701);
+      assert.deepEqual([back.mode, back.hidden, back.x, back.y], ['awake', false, colX(26), FLOOR], 'it arrives as soon as she is back');
+      assert.ok(shotsOf(result, 'plasma').some((t) => t.step > 701), 'and fires at her');
+    },
+  };
+}
+
+function alienFarSideScenario() {
+  const level = arena({ cols: 40, walls: [10] });
+  const e = createEnemy(at('alien', 25));
+  return {
+    level,
+    e,
+    steps: 600,
+    chicken: () => chickenAt(colX(12), FLOOR, { facing: 1 }),
+    before: { 1: (a) => alienFollows(a) },
+    check(result) {
+      const { ticks } = result;
+      assert.ok(tickAt(result, 1).pending.some((p) => p.type === 'alienState' && p.woke === true), 'it woke to follow');
+      const arrived = ticks.find((t) => t.e.mode === 'awake');
+      assert.ok(Math.abs(arrived.step - ALIEN.arriveDelay / STEP) <= 1, `arrived at step ${arrived.step}`);
+      assert.deepEqual([arrived.e.x, arrived.e.y, arrived.e.dir, arrived.e.hidden], [colX(16), FLOOR, -1, false], 'on the far side, facing her');
+      assert.ok(ticks.every((t) => t.e.x - t.e.w / 2 >= 11 * TILE), 'never outside her room');
+      assert.ok(shotsOf(result, 'plasma').length > 0, 'it fires at her');
+    },
+  };
+}
+
+const SQUAD_ROOM = { cols: 40, walls: [30] };
+
+function squadScenario() {
+  const level = arena({ ...SQUAD_ROOM, pits: [8, 9] });
+  const e = createEnemy(at('squad', 12));
+  return {
+    level,
+    e,
+    steps: 2500,
+    chicken: (step) => chickenAt(colX(within(step, 901, 1500) ? 5 : 22)),
+    before: { 1: (s) => emergeFrom(s, 1) },
+    stomps: { 1600: 'hurt', 1601: 'bounce', 1800: 'hurt', 2000: 'hurt', 2200: 'hurt', 2400: 'defeated' },
+    check(result) {
+      const { ticks } = result;
+      const landed = ticks.findIndex((t) => !t.e.emerging);
+      assert.ok(landed > 0, 'it was in the air first');
+      assert.ok(ticks.slice(0, landed).every((t) => t.e.inert && !t.shot), 'inert and silent until it landed');
+      assert.ok(ticks.slice(landed).every((t) => !t.e.inert), 'solid after landing');
+      const left = 10 * TILE + SQUAD.w / 2;
+      const right = 30 * TILE - SQUAD.w / 2;
+      assert.ok(ticks.slice(landed).every((t) => t.e.x >= left - 1e-6 && t.e.x <= right + 1e-6 && t.e.y <= FLOOR), 'it held its span');
+      assert.ok(Math.abs(colX(22) - tickAt(result, 900).x - SQUAD.keepTiles * TILE) <= 1, 'it closed to keepTiles');
+      assert.ok(Math.abs(tickAt(result, 1500).x - left) <= 1e-6, 'it waited at the span edge');
+      const lasers = shotsOf(result, 'laser');
+      assert.ok(lasers.length >= 6, `lasers: ${lasers.length}`);
+      assert.ok(lasers.some((t) => within(t.step, 901, 1500)), 'a laser from the span edge');
+      assert.ok(hopStarts(result).length > 0, 'it hopped');
+      const events = ticks.flatMap((t) => t.e.pending);
+      assert.deepEqual(events.map((p) => [p.type, p.state, p.lives]), [...[4, 3, 2, 1].map((n) => ['squadState', 'awake', n]), ['squadState', 'dead', 0]]);
+      assert.equal(tickAt(result, 2400).alive, false);
+    },
+  };
+}
+
+function squadIdleScenario() {
+  const level = arena(SQUAD_ROOM);
+  const e = createEnemy(at('squad', 27));
+  const chicken = (step) => {
+    if (step <= 300) return null;
+    if (step <= 600) return chickenAt(colX(24), FLOOR, { dead: true });
+    return chickenAt(colX(32));
+  };
+  return {
+    level,
+    e,
+    steps: 900,
+    chicken,
+    check(result) {
+      assert.ok(result.ticks.every((t) => t.shot === null && t.live.length === 0), 'no laser');
+      assert.ok(result.ticks.every((t) => t.e.x === colX(27) && t.e.y === FLOOR && !t.e.winding && t.e.jumpTimer === SQUAD.jumpEvery), 'it stands still and never hops');
+    },
+  };
+}
+
 const SCENARIOS = [
   patrols(
     'carrot patrols walls, a ledge and a one-way run',
@@ -651,6 +819,12 @@ const SCENARIOS = [
   microbeScenario('tall', { 450: 'shrunk', 750: 'defeated' }),
   { name: 'red ball on the ground full state', steps: 1200, make: () => redBallScenario(false) },
   { name: 'red ball floating full state', steps: 1200, make: () => redBallScenario(true) },
+  { name: 'alien sleeps, wakes, chases, fires and is stomped', steps: 2600, make: alienScenario },
+  { name: 'alien falls into a pit and arrives back', steps: 1000, make: alienPitScenario },
+  { name: 'alien with a dead chicken mid-chase', steps: 1000, make: alienDeadChickenScenario },
+  { name: 'alien arrives on the far side at a room edge', steps: 600, make: alienFarSideScenario },
+  { name: 'squad alien emerges, holds its span, fires and is defeated', steps: 2500, make: squadScenario },
+  { name: 'squad alien idles without a chicken in its room', steps: 900, make: squadIdleScenario },
 ];
 
 let golden = null;
