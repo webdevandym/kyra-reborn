@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STEP, TILE, ROWS, FLYER, PLAYER, SKELETON, BONE, MONKEY } from '../src/config.js';
+import { STEP, TILE, ROWS, FLYER, PLAYER, SKELETON, BONE, MONKEY, GRANDMA, STICK, BALL } from '../src/config.js';
 import { parseLevel, roomAt } from '../src/core/level.js';
 import { recipe, inRoom } from '../src/core/recipe.js';
 import { walker } from '../src/core/parts/body.js';
@@ -10,6 +10,8 @@ import { chaser, chase, startArriving, reportChase } from '../src/core/parts/cha
 import { shooterState, volleyTick } from '../src/core/shooter.js';
 import { aimedShot, sidewaysShot } from '../src/core/parts/shots.js';
 import { lobState, lobsBones } from '../src/core/parts/lob.js';
+import { fighter, holdSpan } from '../src/core/parts/span.js';
+import { stickState, sticksThenBalls } from '../src/core/parts/sticks.js';
 import { castleMap } from './helpers.js';
 
 test('recipe builds one flat enemy from its body, then each part in order', () => {
@@ -208,4 +210,39 @@ test('severalLives bounces while dizzy, hurts, and defeats at zero', () => {
   assert.equal(e.lives, 0);
   assert.equal(e.alive, false);
   assert.deepEqual(hits, [[e, 'hurt'], [e, 'defeated']]);
+});
+
+const fightCfg = (extra) => ({ ...GRANDMA, keepTiles: 4, giveUp: 1, arrive: 0.5, ...extra });
+const fightRecipe = (cfg) =>
+  recipe({ body: fighter(cfg), parts: [() => livesState(cfg), () => stickState(cfg)], update: holdSpan(cfg, sticksThenBalls(cfg, STICK, BALL)) });
+
+test('holdSpan keeps the distance it is given', () => {
+  for (const [keepTiles, vx] of [[2, GRANDMA.speed], [4, 0]]) {
+    const built = fightRecipe(fightCfg({ keepTiles }));
+    const e = built.create({ kind: 'grandma', x: 6.5 * TILE, y: chaseFloor });
+    built.update(e, STEP, chaseLevel(), chaseChicken(9.5 * TILE));
+    assert.equal(e.winding, false);
+    assert.equal(e.vx, vx, `keepTiles ${keepTiles}`);
+  }
+});
+
+test('sticksThenBalls throws as many sticks as its config says', () => {
+  const built = fightRecipe(fightCfg({ sticks: 1 }));
+  const level = chaseLevel();
+  const chicken = chaseChicken(9.5 * TILE);
+  const e = built.create({ kind: 'grandma', x: 6.5 * TILE, y: chaseFloor });
+  const nextShot = () => {
+    for (let step = 0; step < 300; step++) {
+      const shot = built.update(e, STEP, level, chicken);
+      if (shot) return shot;
+    }
+    return null;
+  };
+  assert.equal(nextShot()?.kind, 'stick');
+  assert.equal(e.phase, 'balls');
+  e.stickAt = { x: 2.5 * TILE, y: chaseFloor };
+  built.update(e, STEP, level, chicken);
+  assert.equal(e.stickAt, null);
+  assert.equal(e.vx, 0);
+  assert.equal(nextShot()?.kind, 'ball');
 });
