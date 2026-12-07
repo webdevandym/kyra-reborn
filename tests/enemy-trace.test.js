@@ -2,7 +2,7 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { TILE, STEP, ROWS, PLAYER, GHOST, MONKEY, GRANDMA, SNAKE, SHARK } from '../src/config.js';
+import { TILE, STEP, ROWS, PLAYER, GHOST, MONKEY, GRANDMA, SNAKE, SHARK, SKELETON } from '../src/config.js';
 import { createEnemy, updateEnemy, stompEnemy } from '../src/core/enemies.js';
 import { startArriving } from '../src/core/monkey.js';
 import { PROJECTILES } from '../src/core/projectiles.js';
@@ -415,6 +415,42 @@ function grandmaIdleScenario() {
   };
 }
 
+function assertWindupFloorHeld(result, { exit, back, windup, kind }) {
+  const floor = windup + STEP;
+  const last = tickAt(result, exit - 1);
+  assert.ok(last.winding && last.throwTimer < floor, 'the foe left mid wind-up');
+  for (let step = exit; step < back; step++) {
+    const away = tickAt(result, step);
+    assert.deepEqual([away.winding, away.throwTimer], [false, floor], `the wind-up floor at step ${step}`);
+  }
+  const throws = shotsOf(result, kind);
+  assert.ok(throws.length > 0 && throws[0].step >= back, 'the first throw follows the return');
+}
+
+function skeletonLosesChickenScenario() {
+  const level = arena({ cols: 31 });
+  const e = createEnemy(at('skeleton', 10));
+  return {
+    level,
+    e,
+    steps: 500,
+    chicken: (step) => chickenAt(colX(within(step, 290, 349) ? 29 : 13), FLOOR, { facing: -1 }),
+    check: (result) => assertWindupFloorHeld(result, { exit: 290, back: 350, windup: SKELETON.throwWindup, kind: 'bone' }),
+  };
+}
+
+function grandmaLosesFoeScenario() {
+  const level = arena(GRANDMA_ROOM);
+  const e = grandmaAt();
+  return {
+    level,
+    e,
+    steps: 700,
+    chicken: (step) => chickenAt(colX(within(step, 170, 229) ? 6 : 24)),
+    check: (result) => assertWindupFloorHeld(result, { exit: 170, back: 230, windup: GRANDMA.windup, kind: 'stick' }),
+  };
+}
+
 const SCENARIOS = [
   patrols(
     'carrot patrols walls, a ledge and a one-way run',
@@ -533,6 +569,8 @@ const SCENARIOS = [
   { name: 'grandma throws sticks, fetches them, then throws balls', steps: 2400, make: grandmaScenario },
   { name: 'grandma gives up an unreachable stick', steps: 1500, make: grandmaGivesUpScenario },
   { name: 'grandma idles without a chicken in her room', steps: 900, make: grandmaIdleScenario },
+  { name: 'skeleton loses the chicken mid wind-up', steps: 500, make: skeletonLosesChickenScenario },
+  { name: 'grandma loses her foe mid wind-up', steps: 700, make: grandmaLosesFoeScenario },
 ];
 
 let golden = null;
