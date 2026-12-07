@@ -1,8 +1,10 @@
-import { RULES, MONKEY } from '../config.js';
+import { RULES, MONKEY, ALIEN, SQUAD } from '../config.js';
 import { parseLevel } from './level.js';
 import { createWorld } from './world.js';
 
 const sleepingMonkey = () => ({ state: 'asleep', lives: MONKEY.lives });
+const sleepingAlien = () => ({ state: 'asleep', lives: ALIEN.lives });
+const freshSquad = () => ({ beaten: 0, lives: SQUAD.lives });
 
 export function createGame(levelDefs, { best = 0 } = {}) {
   const levels = levelDefs.map(parseLevel);
@@ -18,6 +20,8 @@ export function createGame(levelDefs, { best = 0 } = {}) {
     collected: new Set(),
     checkpoint: null,
     monkey: sleepingMonkey(),
+    alien: sleepingAlien(),
+    squad: freshSquad(),
     world: createWorld(levels[0]),
     timer: 0,
     levelTime: 0,
@@ -81,12 +85,20 @@ export function createGame(levelDefs, { best = 0 } = {}) {
     },
   };
 
+  const bosses = () => ({ monkey: game.monkey, alien: game.alien, squad: game.squad });
+
+  function forgetBosses() {
+    game.monkey = sleepingMonkey();
+    game.alien = sleepingAlien();
+    game.squad = freshSquad();
+  }
+
   function showPickedLevel() {
     game.levelIndex = game.selectedIndex;
     game.collected = new Set();
     game.checkpoint = null;
-    game.monkey = sleepingMonkey();
-    game.world = createWorld(levels[game.selectedIndex], game.collected, { monkey: game.monkey });
+    forgetBosses();
+    game.world = createWorld(levels[game.selectedIndex], game.collected, bosses());
   }
 
   function enterLevel(index) {
@@ -94,8 +106,8 @@ export function createGame(levelDefs, { best = 0 } = {}) {
     game.levelTime = 0;
     game.collected = new Set();
     game.checkpoint = null;
-    game.monkey = sleepingMonkey();
-    game.world = createWorld(levels[index], game.collected, { monkey: game.monkey });
+    forgetBosses();
+    game.world = createWorld(levels[index], game.collected, bosses());
     game.state = 'intro';
     game.timer = RULES.introTime;
     queue.push({ type: 'levelStart', index });
@@ -121,6 +133,11 @@ export function createGame(levelDefs, { best = 0 } = {}) {
       game.checkpoint = { x: event.x, y: event.y };
     } else if (event.type === 'monkeyState') {
       game.monkey = { state: event.state, lives: event.lives };
+    } else if (event.type === 'alienState') {
+      game.alien = { state: event.state, lives: event.lives };
+    } else if (event.type === 'squadState') {
+      const { beaten } = game.squad;
+      game.squad = event.state === 'dead' ? { beaten: beaten + 1, lives: SQUAD.lives } : { beaten, lives: event.lives };
     } else if (event.type === 'goal') {
       if (game.levelIndex + 1 < levels.length) {
         game.state = 'levelComplete';
@@ -135,7 +152,7 @@ export function createGame(levelDefs, { best = 0 } = {}) {
 
   function finishDying() {
     if (game.lives > 0) {
-      game.world = createWorld(game.level, game.collected, { start: game.checkpoint, monkey: game.monkey });
+      game.world = createWorld(game.level, game.collected, { start: game.checkpoint, ...bosses() });
       game.state = 'playing';
       queue.push({ type: 'respawn' });
     } else {

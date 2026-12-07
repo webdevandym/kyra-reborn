@@ -210,6 +210,7 @@ test('goalBlocked holds while the alien or a squad alien lives', () => {
   assert.equal(goalBlocked({ enemies: ['redball', 'worm', 'microbe'].map((kind) => ({ kind, alive: true })) }), false);
 
   const world = createWorld(space());
+  world.saucer.waiting = 0;
   assert.equal(world.goal.locked, true, 'the rocket starts locked by the alien');
   const squad = createEnemy({ kind: 'squad', ...feetOf(85) });
   world.enemies.push(squad);

@@ -1,4 +1,4 @@
-import { TILE, PLAYER, CRYSTAL, GOAL, RULES, PORTAL, DOOR, SPIDER, SHARK, MONKEY, GRANDMA, ALIEN, SQUAD, PEARL, TEAL, BUBBLE } from '../config.js';
+import { TILE, PLAYER, CRYSTAL, GOAL, RULES, PORTAL, DOOR, SPIDER, SHARK, MONKEY, GRANDMA, ALIEN, SQUAD, PEARL, TEAL, BUBBLE, LAUNCH } from '../config.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { createEnemy, updateEnemy, stompEnemy } from './enemies.js';
 import { classifyContact } from './combat.js';
@@ -14,25 +14,31 @@ import { createCrab, updateCrab } from './crab.js';
 import { PROJECTILES } from './projectiles.js';
 import { hurtShooter } from './shooter.js';
 import { startArriving } from './monkey.js';
+import { alienArrives, alienFollows } from './alien.js';
+import { createSaucer, stepSaucer, returnToSaucer } from './saucer.js';
 
 const KNOCKBACK = { spider: SPIDER.knockback, shark: SHARK.knockback, monkey: MONKEY.knockback, grandma: GRANDMA.knockback, alien: ALIEN.knockback, squad: SQUAD.knockback };
 const GOAL_BLOCKERS = new Set(['shark', 'snake', 'monkey', 'grandma', 'alien', 'squad']);
 const PORTAL_KEEPERS = new Set(['snake', 'redball']);
+const REMEMBERED = new Set(['monkey', 'alien']);
 
 export function goalBlocked(world) {
-  return Boolean(world.house) || world.enemies.some((e) => e.alive && GOAL_BLOCKERS.has(e.kind));
+  return Boolean(world.house) || world.enemies.some((e) => e.alive && GOAL_BLOCKERS.has(e.kind)) || (world.saucer?.waiting ?? 0) > 0;
 }
 
-function startingEnemies(level, firstRoom, monkey) {
+function startingEnemies(level, firstRoom, memory) {
   const enemies = [];
   for (const spec of level.enemies) {
-    if (spec.kind !== 'monkey') {
+    if (!REMEMBERED.has(spec.kind)) {
       if (roomIndex(level, spec.x) >= firstRoom) enemies.push(createEnemy(spec));
-    } else if (monkey?.state !== 'dead') {
-      const e = createEnemy(spec);
-      if (monkey) e.lives = monkey.lives;
-      enemies.push(e);
+      continue;
     }
+    const seen = memory[spec.kind];
+    if (seen?.state === 'dead') continue;
+    const e = createEnemy(spec);
+    if (seen) e.lives = seen.lives;
+    if (spec.kind === 'alien' && seen?.state === 'awake') alienArrives(e);
+    enemies.push(e);
   }
   return enemies;
 }
@@ -43,12 +49,12 @@ export function recallMonkey(world) {
   }
 }
 
-export function createWorld(level, collected = new Set(), { start = null, monkey = null } = {}) {
+export function createWorld(level, collected = new Set(), { start = null, monkey = null, alien = null, squad = null } = {}) {
   const firstRoom = start ? roomIndex(level, start.x) : 0;
   const world = {
     level,
     player: createPlayer(start ?? level.spawn),
-    enemies: startingEnemies(level, firstRoom, monkey),
+    enemies: startingEnemies(level, firstRoom, { monkey, alien }),
     movers: level.movers.map(createMover),
     steps: level.steps.map(createStep),
     planets: level.planets.map(createPlanet),
@@ -64,6 +70,8 @@ export function createWorld(level, collected = new Set(), { start = null, monkey
     doors: level.doors.map((d) => ({ x: d.x, y: d.y, w: DOOR.w, h: DOOR.h })),
     house: level.house ? { x: level.house.x, y: level.house.y } : null,
     grandmaOut: false,
+    saucer: level.saucer ? createSaucer(level.saucer, squad) : null,
+    launch: null,
     checkpointReached: Boolean(start),
     savepoints: level.savepoints.map((s) => ({ x: s.x, y: s.y, reached: Boolean(start) && s.x <= start.x })),
     goal: { x: level.goal.x, y: level.goal.y, w: GOAL.w, h: GOAL.h, locked: false },
@@ -85,6 +93,7 @@ export function stepWorld(world, dt, input) {
   if (world.done) return events;
   const before = world.time;
   world.time += dt;
+  if (world.launch) return stepLaunch(world, dt, events);
   const p = world.player;
 
   updateMovers(world.movers, world.time);
@@ -107,9 +116,13 @@ export function stepWorld(world, dt, input) {
   if (popped) events.push({ type: 'bubblePop', x: p.x, y: p.y - p.h / 2 });
   if (shaken) events.push({ type: 'stepShake', x: shaken.x + shaken.w / 2, y: shaken.y });
 
+  stepSaucer(world, dt, events);
   for (const e of world.enemies) {
+    const alive = e.alive;
     const shot = updateEnemy(e, dt, world.level, p);
     drainPending(e, events);
+    // A fall-limit kill skips onDefeat: without this a lost squad alien would keep the rocket locked forever.
+    if (alive && !e.alive && e.kind === 'squad' && world.saucer) returnToSaucer(world.saucer, e);
     if (!shot) continue;
     world.projectiles.push(shot);
     events.push({ type: PROJECTILES[shot.kind].event, x: shot.x, y: shot.y });
@@ -194,6 +207,7 @@ export function stepWorld(world, dt, input) {
     const move = enterRoom(world, gate.room + 1);
     recallMonkey(world);
     events.push({ type: 'warp', ...move });
+    if (world.level.theme === 'space') warpInSpace(world, gate.room + 1, events);
   }
 
   const door = world.doors.find((d) => overlaps(bodyRect(p), bodyRect(d)));
@@ -211,11 +225,44 @@ export function stepWorld(world, dt, input) {
   }
 
   if (!world.goal.locked && overlaps(bodyRect(p), bodyRect(world.goal))) {
-    world.done = true;
-    p.won = true;
-    events.push({ type: 'goal', x: world.goal.x, y: world.goal.y });
+    if (world.level.theme === 'space') {
+      world.launch = { t: 0 };
+      world.goal.launch = 0;
+      p.inRocket = true;
+      events.push({ type: 'launch', x: world.goal.x, y: world.goal.y });
+    } else {
+      world.done = true;
+      p.won = true;
+      events.push({ type: 'goal', x: world.goal.x, y: world.goal.y });
+    }
   }
   return events;
+}
+
+function stepLaunch(world, dt, events) {
+  const { launch, goal } = world;
+  launch.t += dt;
+  goal.launch = launch.t;
+  if (launch.t < LAUNCH.time) return events;
+  world.done = true;
+  world.player.won = true;
+  events.push({ type: 'goal', x: goal.x, y: goal.y });
+  return events;
+}
+
+function warpInSpace(world, room, events) {
+  const p = world.player;
+  if (p.bubble) {
+    p.bubble = false;
+    p.bubbleTime = 0;
+    events.push({ type: 'bubblePop', x: p.x, y: p.y - p.h / 2 });
+  }
+  for (const e of world.enemies) {
+    if (e.kind !== 'alien') continue;
+    const behind = e.mode === 'asleep' && roomIndex(world.level, e.x) < room;
+    if (e.mode === 'awake' || behind) alienFollows(e);
+    drainPending(e, events);
+  }
 }
 
 function drainPending(e, events) {
@@ -283,6 +330,7 @@ function onDefeat(world, e, events) {
     world.goal.locked = false;
     events.push({ type: 'goalOpen', x: world.goal.x, y: world.goal.y });
   }
+  if (e.kind === 'squad' && world.saucer) world.saucer.timer = SQUAD.nextDelay;
   if (e.kind === 'rat' && e.guard && !p.shield) {
     p.shield = true;
     events.push({ type: 'shieldUp', x: p.x, y: p.y - p.h });
