@@ -16,6 +16,7 @@ export function createPlayer(spawn) {
     shield: false,
     shieldAll: false,
     bubble: false,
+    bubbleTime: 0,
     facing: 1,
     coyote: 0,
     buffer: 0,
@@ -56,7 +57,11 @@ export function updatePlayer(p, input, dt, level, platforms = []) {
   const wasOnGround = p.onGround;
   moveAndCollide(p, dt, level, platforms);
   const landed = !wasOnGround && p.onGround;
-  const popped = landed && p.bubble;
+  let popped = landed && p.bubble;
+  if (p.bubbleTime > 0) {
+    p.bubbleTime = Math.max(0, p.bubbleTime - dt);
+    popped = p.bubbleTime === 0;
+  }
   if (popped) p.bubble = false;
   p.squash = landed ? PLAYER.squashTime : Math.max(0, p.squash - dt);
   p.invuln = Math.max(0, p.invuln - dt);

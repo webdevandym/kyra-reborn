@@ -1,4 +1,4 @@
-import { TILE, PLAYER, CRYSTAL, GOAL, RULES, PORTAL, DOOR, SPIDER, SHARK, MONKEY, GRANDMA, PEARL, TEAL } from '../config.js';
+import { TILE, PLAYER, CRYSTAL, GOAL, RULES, PORTAL, DOOR, SPIDER, SHARK, MONKEY, GRANDMA, ALIEN, SQUAD, PEARL, TEAL, BUBBLE } from '../config.js';
 import { createPlayer, updatePlayer } from './player.js';
 import { createEnemy, updateEnemy, stompEnemy } from './enemies.js';
 import { classifyContact } from './combat.js';
@@ -13,8 +13,9 @@ import { PROJECTILES } from './projectiles.js';
 import { hurtShooter } from './shooter.js';
 import { startArriving } from './monkey.js';
 
-const KNOCKBACK = { spider: SPIDER.knockback, shark: SHARK.knockback, monkey: MONKEY.knockback, grandma: GRANDMA.knockback };
-const GOAL_BLOCKERS = new Set(['shark', 'snake', 'monkey', 'grandma']);
+const KNOCKBACK = { spider: SPIDER.knockback, shark: SHARK.knockback, monkey: MONKEY.knockback, grandma: GRANDMA.knockback, alien: ALIEN.knockback, squad: SQUAD.knockback };
+const GOAL_BLOCKERS = new Set(['shark', 'snake', 'monkey', 'grandma', 'alien', 'squad']);
+const PORTAL_KEEPERS = new Set(['snake', 'redball']);
 
 export function goalBlocked(world) {
   return Boolean(world.house) || world.enemies.some((e) => e.alive && GOAL_BLOCKERS.has(e.kind));
@@ -60,6 +61,7 @@ export function createWorld(level, collected = new Set(), { start = null, monkey
     house: level.house ? { x: level.house.x, y: level.house.y } : null,
     grandmaOut: false,
     checkpointReached: Boolean(start),
+    savepoints: level.savepoints.map((s) => ({ x: s.x, y: s.y, reached: Boolean(start) && s.x <= start.x })),
     goal: { x: level.goal.x, y: level.goal.y, w: GOAL.w, h: GOAL.h, locked: false },
     time: 0,
     done: false,
@@ -189,6 +191,11 @@ export function stepWorld(world, dt, input) {
     world.checkpointReached = true;
     events.push({ type: 'savepoint', x: flag.x, y: flag.y });
   }
+  for (const save of world.savepoints) {
+    if (save.reached || p.x < save.x) continue;
+    save.reached = true;
+    events.push({ type: 'savepoint', x: save.x, y: save.y });
+  }
 
   if (!world.goal.locked && overlaps(bodyRect(p), bodyRect(world.goal))) {
     world.done = true;
@@ -228,6 +235,7 @@ function stepBubbles(world, events) {
     if (!overlaps(box, rect)) continue;
     b.popped = true;
     p.bubble = true;
+    if (world.level.theme === 'space') p.bubbleTime = BUBBLE.spaceTime;
     events.push({ type: 'bubble', x: b.x, y: b.y });
     if (b.carry) events.push({ type: 'crystal', id: b.carry.id, x: b.x, y: b.y });
   }
@@ -271,7 +279,7 @@ function onDefeat(world, e, events) {
     world.portal.openedAt = world.time;
     events.push({ type: 'portalOpen', x: world.portal.x, y: world.portal.y });
   }
-  const gate = e.kind === 'snake' && world.portals.find((g) => !g.open && g.room === roomIndex(world.level, e.x));
+  const gate = PORTAL_KEEPERS.has(e.kind) && world.portals.find((g) => !g.open && g.room === roomIndex(world.level, e.x));
   if (gate) {
     gate.open = true;
     gate.openedAt = world.time;
