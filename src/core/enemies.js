@@ -1,80 +1,58 @@
 import { TILE, STEP, CARROT, ZOMBIE, PROPELLER, BEE, FLYER, RULES, STAR, BAT, RAT, SKELETON, GHOST, SPIDER, FIREBALL, BONE, DOLPHIN, FISH, SHARK, SHELL, RABBIT, DEER, SNAKE, CONE } from '../config.js';
-import { applyGravity, moveAndCollide } from './physics.js';
 import { tileAt, roomAt } from './level.js';
 import { shooterState, updateShooter, stompShooter } from './shooter.js';
 import { aim8 } from './aim.js';
 import { monkey } from './monkey.js';
 import { grandma } from './grandma.js';
-
-function baseEnemy(spec, w, h, speed) {
-  return {
-    kind: spec.kind,
-    x: spec.x,
-    y: spec.y,
-    w,
-    h,
-    vx: 0,
-    vy: 0,
-    speed,
-    dir: -1,
-    onGround: true,
-    hitWall: 0,
-    prevBottom: spec.y,
-    alive: true,
-    anim: 0,
-  };
-}
-
-function defeat(e) {
-  e.alive = false;
-  return 'defeated';
-}
-
-function patrol(e, dt, level) {
-  if (e.onGround) {
-    const aheadCol = Math.floor((e.x + e.dir * (e.w / 2 + 2)) / TILE);
-    const belowRow = Math.floor((e.y + 2) / TILE);
-    if (tileAt(level, aheadCol, belowRow) === 'empty') e.dir = -e.dir;
-  }
-  e.vx = e.dir * e.speed;
-  applyGravity(e, dt);
-  moveAndCollide(e, dt, level);
-  if (e.hitWall !== 0) e.dir = -e.hitWall;
-  e.anim += dt * (e.speed / 20);
-}
+import { recipe } from './recipe.js';
+import { baseEnemy, walker } from './parts/body.js';
+import { patrol, withDizzy } from './parts/moves.js';
+import { defeat, oneHit, shrinkState, shrinks, twoLivesState, twoLives } from './parts/toughness.js';
 
 function dizzyPatrol(e, dt, level) {
   e.dizzy = Math.max(0, e.dizzy - dt);
   patrol(e, dt, level);
 }
 
-const carrot = {
-  create: (spec) => baseEnemy(spec, CARROT.w, CARROT.h, CARROT.speed),
+const carrot = recipe({
+  body: walker(CARROT),
   update: patrol,
-  onStomp: defeat,
-};
+  onStomp: oneHit,
+});
 
-const rat = {
-  create: (spec) => ({ ...baseEnemy(spec, RAT.w, RAT.h, RAT.speed), guard: Boolean(spec.guard) }),
+const rat = recipe({
+  body: walker(RAT),
+  parts: [(e, spec) => ({ guard: Boolean(spec.guard) })],
   update: patrol,
-  onStomp: defeat,
-};
+  onStomp: oneHit,
+});
 
-const zombie = {
-  create: (spec) => ({ ...baseEnemy(spec, ZOMBIE.bigW, ZOMBIE.bigH, ZOMBIE.bigSpeed), size: 'big', dizzy: 0 }),
-  update: dizzyPatrol,
-  onStomp(e) {
-    if (e.size === 'big') {
-      e.size = 'small';
-      e.w = ZOMBIE.smallW;
-      e.h = ZOMBIE.smallH;
-      e.speed = ZOMBIE.smallSpeed;
-      e.dizzy = ZOMBIE.dizzyTime;
-      return 'shrunk';
-    }
-    return defeat(e);
-  },
-};
+const zombie = recipe({
+  body: walker({ w: ZOMBIE.bigW, h: ZOMBIE.bigH, speed: ZOMBIE.bigSpeed }),
+  parts: [shrinkState],
+  update: withDizzy(patrol),
+  onStomp: shrinks(ZOMBIE),
+});
+
+const star = recipe({
+  body: walker(STAR),
+  parts: [twoLivesState],
+  update: withDizzy(patrol),
+  onStomp: twoLives(STAR),
+});
+
+const rabbit = recipe({
+  body: walker(RABBIT),
+  update: patrol,
+  onStomp: oneHit,
+});
+
+const deer = recipe({
+  body: walker(DEER),
+  parts: [twoLivesState],
+  update: withDizzy(patrol),
+  onStomp: twoLives(DEER),
+});
 
 function twoLife(cfg) {
   return {
@@ -393,14 +371,6 @@ const snake = {
   onStomp: (e) => stompShooter(e, SNAKE, defeat),
 };
 
-const rabbit = {
-  create: (spec) => baseEnemy(spec, RABBIT.w, RABBIT.h, RABBIT.speed),
-  update: patrol,
-  onStomp: defeat,
-};
-
-const deer = twoLife(DEER);
-
 export const ENEMY_KINDS = {
   dolphin,
   fish,
@@ -409,7 +379,7 @@ export const ENEMY_KINDS = {
   zombie,
   propeller: flyer(PROPELLER),
   bee: flyer(BEE),
-  star: twoLife(STAR),
+  star,
   bat,
   rat,
   skeleton,
