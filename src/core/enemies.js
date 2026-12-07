@@ -142,29 +142,30 @@ const shark = recipe({
   onStomp: (e) => stompShooter(e, SHARK, defeat),
 });
 
-const SNAKE_AIM = { ...SNAKE, reachRows: 8 };
-
-const SNAKE_RULES = {
-  cfg: SNAKE_AIM,
-  minVolley: 1,
-  maxVolley: 3,
-  inRange(e, level, player) {
-    const rows = Math.abs(player.y - player.h / 2 - (e.y - e.h / 2)) / TILE;
-    return !player.dead && roomAt(level, player.x) === e.room && Math.abs(player.x - e.x) <= SNAKE_AIM.maxRange * TILE && rows <= SNAKE_AIM.reachRows;
-  },
-  overhead: (e, level, player) => player.y < e.y - e.h && Math.abs(player.x - e.x) <= SNAKE_AIM.overhead * TILE,
-  shoot: (e, player) => aimedShot(e, player, 'cone', CONE),
+const aimedVolleyer = (cfg, shotKind, shotCfg) => {
+  const rules = {
+    cfg,
+    minVolley: 1,
+    maxVolley: 3,
+    inRange(e, level, player) {
+      const rows = Math.abs(player.y - player.h / 2 - (e.y - e.h / 2)) / TILE;
+      return !player.dead && roomAt(level, player.x) === e.room && Math.abs(player.x - e.x) <= cfg.maxRange * TILE && rows <= cfg.reachRows;
+    },
+    overhead: (e, level, player) => player.y < e.y - e.h && Math.abs(player.x - e.x) <= cfg.overhead * TILE,
+    shoot: (e, player) => aimedShot(e, player, shotKind, shotCfg),
+  };
+  const floating = flyer({ ...cfg, speed: 0, range: 0 });
+  const sitting = still(cfg);
+  return recipe({
+    body: (spec) => (spec.fly ? floating(spec) : sitting(spec)),
+    parts: [volleyState(rules), (e, spec) => ({ room: null, fly: Boolean(spec.fly) })],
+    update: inRoom(chain(bobIfFlying, volleys(rules))),
+    onStomp: (e) => stompShooter(e, cfg, defeat),
+  });
 };
 
-const hoveringSnake = flyer({ ...SNAKE, speed: 0, range: 0 });
-const sittingSnake = still(SNAKE);
-
-const snake = recipe({
-  body: (spec) => (spec.fly ? hoveringSnake(spec) : sittingSnake(spec)),
-  parts: [volleyState(SNAKE_RULES), (e, spec) => ({ room: null, fly: Boolean(spec.fly) })],
-  update: inRoom(chain(bobIfFlying, volleys(SNAKE_RULES))),
-  onStomp: (e) => stompShooter(e, SNAKE, defeat),
-});
+const snake = aimedVolleyer({ ...SNAKE, reachRows: 8 }, 'cone', CONE);
+const redball = aimedVolleyer(REDBALL, 'meteor', METEOR);
 
 const worm = recipe({
   body: walker(WORM),
@@ -180,28 +181,6 @@ const microbe = recipe({
   parts: [shrinkState, hopState(MICROBE)],
   update: withDizzy(chain(hops(MICROBE), patrol)),
   onStomp: shrinks(MICROBE),
-});
-
-const REDBALL_RULES = {
-  cfg: REDBALL,
-  minVolley: 1,
-  maxVolley: 3,
-  inRange(e, level, player) {
-    const rows = Math.abs(player.y - player.h / 2 - (e.y - e.h / 2)) / TILE;
-    return !player.dead && roomAt(level, player.x) === e.room && Math.abs(player.x - e.x) <= REDBALL.maxRange * TILE && rows <= REDBALL.reachRows;
-  },
-  overhead: (e, level, player) => player.y < e.y - e.h && Math.abs(player.x - e.x) <= REDBALL.overhead * TILE,
-  shoot: (e, player) => aimedShot(e, player, 'meteor', METEOR),
-};
-
-const floatingRedBall = flyer({ ...REDBALL, speed: 0, range: 0 });
-const sittingRedBall = still(REDBALL);
-
-const redball = recipe({
-  body: (spec) => (spec.fly ? floatingRedBall(spec) : sittingRedBall(spec)),
-  parts: [volleyState(REDBALL_RULES), (e, spec) => ({ room: null, fly: Boolean(spec.fly) })],
-  update: inRoom(chain(bobIfFlying, volleys(REDBALL_RULES))),
-  onStomp: (e) => stompShooter(e, REDBALL, defeat),
 });
 
 export const ENEMY_KINDS = {
