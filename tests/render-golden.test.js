@@ -47,6 +47,7 @@ import {
 } from '../src/render/sea-sprites.js';
 import { drawStarEnemy, drawBat, drawRainCloud, drawMovingCloud, drawMoon } from '../src/render/sky-sprites.js';
 import { drawRabbit, drawDeer, drawSnake, drawMonkey, drawGrandma, drawHouse, drawCone, drawStick, drawBall, drawForestPortal, drawCage } from '../src/render/forest-sprites.js';
+import { drawWorm, drawMicrobe, drawRedBall, drawAlien, drawSquad, drawMeteor, drawPlasma, drawLaser, drawStep, drawPlanet, drawSaucer, drawRocket } from '../src/render/space-sprites.js';
 import { LANGS, loadLang } from '../src/i18n/index.js';
 import { recordingContext } from './helpers.js';
 import { mapFromBottom } from './helpers.js';
@@ -392,6 +393,92 @@ const SPRITE_STATES = {
     'time 0.7': (ctx) => drawCage(ctx, { x: 900, y: 450 }, 0.7),
     'time 2.2': (ctx) => drawCage(ctx, { x: 900, y: 450 }, 2.2),
   },
+  drawWorm: {
+    'dir -1 crawling': (ctx) => drawWorm(ctx, { x: 100, y: 450, dir: -1, anim: 2 }, 0.4),
+    'dir 1 crawling': (ctx) => drawWorm(ctx, { x: 100, y: 450, dir: 1, anim: 2 }, 0.4),
+    'minimal': (ctx) => drawWorm(ctx, { x: 100, y: 450 }, 1.3),
+  },
+  drawMicrobe: {
+    'big square dir -1': (ctx) => drawMicrobe(ctx, { x: 200, y: 450, shape: 'square', size: 'big', dir: -1, anim: 1, dizzy: 0 }, 0.5),
+    'big square dir 1 dizzy': (ctx) => drawMicrobe(ctx, { x: 200, y: 450, shape: 'square', size: 'big', dir: 1, anim: 2, dizzy: 0.4 }, 0.5),
+    'big tall dir -1': (ctx) => drawMicrobe(ctx, { x: 200, y: 450, shape: 'tall', size: 'big', dir: -1, anim: 1, dizzy: 0 }, 0.5),
+    'small square dir 1': (ctx) => drawMicrobe(ctx, { x: 200, y: 450, shape: 'square', size: 'small', dir: 1, anim: 1, dizzy: 0 }, 0.5),
+    'small tall dir -1': (ctx) => drawMicrobe(ctx, { x: 200, y: 450, shape: 'tall', size: 'small', dir: -1, anim: 1, dizzy: 0 }, 0.5),
+    'small tall dizzy': (ctx) => drawMicrobe(ctx, { x: 200, y: 450, shape: 'tall', size: 'small', dir: 1, anim: 1, dizzy: 0.4 }, 0.5),
+    'minimal': (ctx) => drawMicrobe(ctx, { x: 200, y: 450 }, 1.3),
+  },
+  drawRedBall: {
+    'on the ground dir -1': (ctx) => drawRedBall(ctx, { x: 300, y: 450, dir: -1, fly: false, winding: false, dizzy: 0 }, 0.5),
+    'on the ground winding dir 1': (ctx) => drawRedBall(ctx, { x: 300, y: 450, dir: 1, fly: false, winding: true, dizzy: 0 }, 0.8),
+    'floating dir 1': (ctx) => drawRedBall(ctx, { x: 300, y: 350, dir: 1, fly: true, winding: false, dizzy: 0 }, 0.5),
+    'floating winding dir -1': (ctx) => drawRedBall(ctx, { x: 300, y: 350, dir: -1, fly: true, winding: true, dizzy: 0 }, 0.8),
+    'dizzy': (ctx) => drawRedBall(ctx, { x: 300, y: 450, dir: 1, fly: false, winding: false, dizzy: 0.4 }, 0.9),
+    'minimal': (ctx) => drawRedBall(ctx, { x: 300, y: 450 }, 1.3),
+  },
+  drawAlien: {
+    'asleep in the saucer': (ctx) => drawAlien(ctx, { x: 400, y: 450, mode: 'asleep', hidden: false, dir: -1, anim: 1, dizzy: 0, lives: 5 }, 0.5),
+    'asleep in the saucer later': (ctx) => drawAlien(ctx, { x: 400, y: 450, mode: 'asleep', hidden: false, dir: -1, anim: 2, dizzy: 0, lives: 5 }, 1.7),
+    'awake dir -1 lives 5': (ctx) => drawAlien(ctx, { x: 400, y: 450, mode: 'awake', hidden: false, dir: -1, anim: 2, dizzy: 0, lives: 5 }, 0.6),
+    'awake dir 1 lives 3': (ctx) => drawAlien(ctx, { x: 400, y: 450, mode: 'awake', hidden: false, dir: 1, anim: 2, dizzy: 0, lives: 3 }, 0.6),
+    'awake winding dir 1': (ctx) => drawAlien(ctx, { x: 400, y: 450, mode: 'awake', hidden: false, dir: 1, anim: 1, dizzy: 0, lives: 4, winding: true }, 0.8),
+    'dizzy lives 2': (ctx) => drawAlien(ctx, { x: 400, y: 450, mode: 'awake', hidden: false, dir: -1, anim: 1, dizzy: 0.5, lives: 2 }, 0.9),
+    'hidden draws nothing': (ctx) => drawAlien(ctx, { x: 400, y: 450, mode: 'awake', hidden: true, dir: -1, anim: 1, dizzy: 0, lives: 5 }, 0.6),
+    'arriving draws nothing': (ctx) => drawAlien(ctx, { x: 400, y: 450, mode: 'arriving', hidden: true, dir: -1, anim: 1, dizzy: 0, lives: 4 }, 0.6),
+    'minimal': (ctx) => drawAlien(ctx, { x: 400, y: 450 }, 1.3),
+  },
+  drawSquad: {
+    'walking dir -1 lives 5': (ctx) => drawSquad(ctx, { x: 500, y: 450, dir: -1, anim: 2, dizzy: 0, lives: 5, winding: false, emerging: false }, 0.5),
+    'walking dir 1 lives 2': (ctx) => drawSquad(ctx, { x: 500, y: 450, dir: 1, anim: 1, dizzy: 0, lives: 2, winding: false, emerging: false }, 0.9),
+    'winding dir 1': (ctx) => drawSquad(ctx, { x: 500, y: 450, dir: 1, anim: 1, dizzy: 0, lives: 3, winding: true, emerging: false }, 0.8),
+    'emerging dir 1': (ctx) => drawSquad(ctx, { x: 500, y: 400, dir: 1, anim: 1, dizzy: 0, lives: 5, winding: false, emerging: true }, 0.8),
+    'emerging dir -1': (ctx) => drawSquad(ctx, { x: 500, y: 400, dir: -1, anim: 1, dizzy: 0, lives: 5, winding: false, emerging: true }, 0.8),
+    'dizzy lives 1': (ctx) => drawSquad(ctx, { x: 500, y: 450, dir: -1, anim: 1, dizzy: 0.5, lives: 1, winding: false, emerging: false }, 1.1),
+    'minimal': (ctx) => drawSquad(ctx, { x: 500, y: 450 }, 1.3),
+  },
+  drawMeteor: {
+    'south-east': (ctx) => drawMeteor(ctx, { kind: 'meteor', x: 600, y: 300, vx: 170, vy: 170 }, 0.3),
+    'west': (ctx) => drawMeteor(ctx, { kind: 'meteor', x: 600, y: 300, vx: -240, vy: 0 }, 0.9),
+    'north': (ctx) => drawMeteor(ctx, { kind: 'meteor', x: 600, y: 300, vx: 0, vy: -240 }, 0.9),
+    'minimal': (ctx) => drawMeteor(ctx, { x: 600, y: 300 }, 1.3),
+  },
+  drawPlasma: {
+    'west': (ctx) => drawPlasma(ctx, { kind: 'plasma', x: 650, y: 300, vx: -230, vy: 0 }, 0.3),
+    'north-east': (ctx) => drawPlasma(ctx, { kind: 'plasma', x: 650, y: 300, vx: 163, vy: -163 }, 0.9),
+    'minimal': (ctx) => drawPlasma(ctx, { x: 650, y: 300 }, 1.3),
+  },
+  drawLaser: {
+    'east': (ctx) => drawLaser(ctx, { kind: 'laser', x: 700, y: 300, vx: 290, vy: 0 }, 0.3),
+    'north-east': (ctx) => drawLaser(ctx, { kind: 'laser', x: 700, y: 300, vx: 205, vy: -205 }, 0.3),
+    'south-west': (ctx) => drawLaser(ctx, { kind: 'laser', x: 700, y: 300, vx: -205, vy: 205 }, 0.9),
+    'minimal': (ctx) => drawLaser(ctx, { x: 700, y: 300 }, 1.3),
+  },
+  drawStep: {
+    'still': (ctx) => drawStep(ctx, { x: 750, y: 300, w: 90, state: 'still' }, 0.4),
+    'wobbling': (ctx) => drawStep(ctx, { x: 750, y: 300, w: 90, state: 'wobble' }, 0.4),
+    'falling and wide': (ctx) => drawStep(ctx, { x: 750, y: 360, w: 135, state: 'falling' }, 0.4),
+    'minimal': (ctx) => drawStep(ctx, { x: 750, y: 300, w: 90 }, 1.3),
+  },
+  drawPlanet: {
+    'up': (ctx) => drawPlanet(ctx, { x: 850, bx: 850, by: 0, state: 'up' }, 0.4),
+    'lowering': (ctx) => drawPlanet(ctx, { x: 850, bx: 850, by: 140, state: 'lowering' }, 0.4),
+    'swinging right': (ctx) => drawPlanet(ctx, { x: 850, bx: 905, by: 215, state: 'swinging' }, 0.4),
+    'swinging left': (ctx) => drawPlanet(ctx, { x: 850, bx: 795, by: 215, state: 'swinging' }, 0.4),
+    'minimal': (ctx) => drawPlanet(ctx, { x: 850 }, 1.3),
+  },
+  drawSaucer: {
+    '2 waiting': (ctx) => drawSaucer(ctx, { x: 950, y: 450, waiting: 2 }, 0.4),
+    '1 waiting': (ctx) => drawSaucer(ctx, { x: 950, y: 450, waiting: 1 }, 0.4),
+    '0 waiting': (ctx) => drawSaucer(ctx, { x: 950, y: 450, waiting: 0 }, 0.4),
+    'more waiting than portholes': (ctx) => drawSaucer(ctx, { x: 950, y: 450, waiting: 6 }, 0.4),
+    'minimal': (ctx) => drawSaucer(ctx, { x: 950, y: 450 }, 1.3),
+  },
+  drawRocket: {
+    'locked': (ctx) => drawRocket(ctx, { x: 1050, y: 450 }, 0.4, true),
+    'open': (ctx) => drawRocket(ctx, { x: 1050, y: 450 }, 0.4, false),
+    'launching at 0 s': (ctx) => drawRocket(ctx, { x: 1050, y: 450, launch: 0 }, 0.4, false),
+    'launching at 1 s': (ctx) => drawRocket(ctx, { x: 1050, y: 450, launch: 1 }, 0.7, false),
+    'minimal': (ctx) => drawRocket(ctx, { x: 1050, y: 450 }, 1.3),
+  },
 };
 
 const THEME_FACTORIES = { meadow: createMeadowTheme, sky: createSkyTheme, castle: createCastleTheme, sea: createSeaTheme };
@@ -521,7 +608,7 @@ for (const [themeName, createTheme] of Object.entries(THEME_FACTORIES)) {
 }
 
 const DRAWS_NOTHING = new Set(['sprite drawPortal closed draws nothing']);
-for (const name of ['sprite drawMonkey hidden draws nothing', 'sprite drawMonkey arriving draws nothing', 'sprite drawForestPortal closed draws nothing']) DRAWS_NOTHING.add(name);
+for (const name of ['sprite drawMonkey hidden draws nothing', 'sprite drawMonkey arriving draws nothing', 'sprite drawForestPortal closed draws nothing', 'sprite drawAlien hidden draws nothing', 'sprite drawAlien arriving draws nothing']) DRAWS_NOTHING.add(name);
 const fileSlug = (name) => name.replace(/[^A-Za-z0-9.-]+/g, '_');
 const recorded = {};
 let golden = null;

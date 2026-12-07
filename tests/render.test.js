@@ -1,10 +1,11 @@
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { STEP, RULES, TILE, COLORS } from '../src/config.js';
+import { STEP, RULES, TILE, COLORS, LAUNCH } from '../src/config.js';
 import levels from '../src/levels/index.js';
 import { createGame } from '../src/core/game.js';
 import { createWorld } from '../src/core/world.js';
+import { createEnemy } from '../src/core/enemies.js';
 import { createCamera, snapCamera } from '../src/core/camera.js';
 import { parseLevel } from '../src/core/level.js';
 import { createScene } from '../src/render/scene.js';
@@ -23,6 +24,7 @@ import { drawDolphin, drawFish, drawShark, drawShell, drawBubble, drawPlayerBubb
 import { ROOM_KINDS } from '../src/core/level.js';
 import { createForestTheme } from '../src/render/forest.js';
 import { drawRabbit, drawDeer, drawSnake, drawMonkey, drawGrandma, drawHouse, drawCone, drawStick, drawBall, drawForestPortal, drawCage } from '../src/render/forest-sprites.js';
+import { drawWorm, drawMicrobe, drawRedBall, drawAlien, drawSquad, drawMeteor, drawPlasma, drawLaser, drawStep, drawPlanet, drawSaucer, drawRocket } from '../src/render/space-sprites.js';
 
 before(async () => {
   for (const lang of LANGS) await loadLang(lang, { fetchJson: (url) => JSON.parse(readFileSync(url, 'utf8')) });
@@ -482,4 +484,124 @@ test('the scene draws a landed stick for a grandmother that is fetching one', ()
   };
   const bare = drawCalls(null);
   assert.ok(drawCalls({ x: 1380, y: 480 }) > bare);
+});
+
+const SPACE_SPRITES = {
+  'worm walking': (ctx) => drawWorm(ctx, { x: 100, y: 450, dir: 1, anim: 2 }, 0.4),
+  'worm minimal': (ctx) => drawWorm(ctx, { x: 100, y: 450 }, 1.3),
+  'big square microbe': (ctx) => drawMicrobe(ctx, { x: 200, y: 450, shape: 'square', size: 'big', dir: -1, anim: 1, dizzy: 0 }, 0.5),
+  'big tall microbe dizzy': (ctx) => drawMicrobe(ctx, { x: 200, y: 450, shape: 'tall', size: 'big', dir: 1, anim: 2, dizzy: 0.4 }, 0.5),
+  'small square microbe': (ctx) => drawMicrobe(ctx, { x: 200, y: 450, shape: 'square', size: 'small', dir: -1, anim: 1, dizzy: 0 }, 0.5),
+  'small tall microbe dizzy': (ctx) => drawMicrobe(ctx, { x: 200, y: 450, shape: 'tall', size: 'small', dir: 1, anim: 1, dizzy: 0.4 }, 0.5),
+  'microbe minimal': (ctx) => drawMicrobe(ctx, { x: 200, y: 450 }, 1.3),
+  'red ball on the ground': (ctx) => drawRedBall(ctx, { x: 300, y: 450, dir: -1, fly: false, winding: false, dizzy: 0 }, 0.5),
+  'red ball floating and winding': (ctx) => drawRedBall(ctx, { x: 300, y: 350, dir: 1, fly: true, winding: true, dizzy: 0 }, 0.8),
+  'red ball dizzy': (ctx) => drawRedBall(ctx, { x: 300, y: 450, dir: 1, fly: false, winding: false, dizzy: 0.4 }, 0.9),
+  'red ball minimal': (ctx) => drawRedBall(ctx, { x: 300, y: 450 }, 1.3),
+  'alien asleep': (ctx) => drawAlien(ctx, { x: 400, y: 450, mode: 'asleep', hidden: false, dir: -1, anim: 1, dizzy: 0, lives: 5 }, 0.5),
+  'alien awake': (ctx) => drawAlien(ctx, { x: 400, y: 450, mode: 'awake', hidden: false, dir: 1, anim: 2, dizzy: 0, lives: 4 }, 0.6),
+  'alien winding': (ctx) => drawAlien(ctx, { x: 400, y: 450, mode: 'awake', hidden: false, dir: -1, anim: 2, dizzy: 0, lives: 3, winding: true }, 0.6),
+  'alien dizzy': (ctx) => drawAlien(ctx, { x: 400, y: 450, mode: 'awake', hidden: false, dir: -1, anim: 1, dizzy: 0.5, lives: 2 }, 0.9),
+  'alien minimal': (ctx) => drawAlien(ctx, { x: 400, y: 450 }, 1.3),
+  'squad walking': (ctx) => drawSquad(ctx, { x: 500, y: 450, dir: -1, anim: 2, dizzy: 0, lives: 5, winding: false, emerging: false }, 0.5),
+  'squad winding': (ctx) => drawSquad(ctx, { x: 500, y: 450, dir: 1, anim: 1, dizzy: 0, lives: 3, winding: true, emerging: false }, 0.8),
+  'squad emerging': (ctx) => drawSquad(ctx, { x: 500, y: 450, dir: 1, anim: 1, dizzy: 0, lives: 5, winding: false, emerging: true }, 0.8),
+  'squad dizzy': (ctx) => drawSquad(ctx, { x: 500, y: 450, dir: -1, anim: 1, dizzy: 0.5, lives: 1, winding: false, emerging: false }, 0.9),
+  'squad minimal': (ctx) => drawSquad(ctx, { x: 500, y: 450 }, 1.3),
+  'meteor': (ctx) => drawMeteor(ctx, { kind: 'meteor', x: 600, y: 300, vx: 170, vy: 170 }, 0.3),
+  'meteor minimal': (ctx) => drawMeteor(ctx, { x: 600, y: 300 }, 1.3),
+  'plasma': (ctx) => drawPlasma(ctx, { kind: 'plasma', x: 650, y: 300, vx: -230, vy: 0 }, 0.3),
+  'plasma minimal': (ctx) => drawPlasma(ctx, { x: 650, y: 300 }, 1.3),
+  'laser': (ctx) => drawLaser(ctx, { kind: 'laser', x: 700, y: 300, vx: 205, vy: -205 }, 0.3),
+  'laser minimal': (ctx) => drawLaser(ctx, { x: 700, y: 300 }, 1.3),
+  'step still': (ctx) => drawStep(ctx, { x: 750, y: 300, w: 90, state: 'still' }, 0.4),
+  'step wobbling': (ctx) => drawStep(ctx, { x: 750, y: 300, w: 90, state: 'wobble' }, 0.4),
+  'step falling': (ctx) => drawStep(ctx, { x: 750, y: 360, w: 135, state: 'falling' }, 0.4),
+  'step minimal': (ctx) => drawStep(ctx, { x: 750, y: 300, w: 90 }, 1.3),
+  'planet up': (ctx) => drawPlanet(ctx, { x: 850, bx: 850, by: 0, state: 'up' }, 0.4),
+  'planet lowering': (ctx) => drawPlanet(ctx, { x: 850, bx: 850, by: 140, state: 'lowering' }, 0.4),
+  'planet swinging': (ctx) => drawPlanet(ctx, { x: 850, bx: 905, by: 215, state: 'swinging' }, 0.4),
+  'planet minimal': (ctx) => drawPlanet(ctx, { x: 850 }, 1.3),
+  'saucer with two waiting': (ctx) => drawSaucer(ctx, { x: 950, y: 450, waiting: 2 }, 0.4),
+  'saucer with none waiting': (ctx) => drawSaucer(ctx, { x: 950, y: 450, waiting: 0 }, 0.4),
+  'saucer with more waiting than portholes': (ctx) => drawSaucer(ctx, { x: 950, y: 450, waiting: 6 }, 0.4),
+  'saucer minimal': (ctx) => drawSaucer(ctx, { x: 950, y: 450 }, 1.3),
+  'rocket locked': (ctx) => drawRocket(ctx, { x: 1050, y: 450 }, 0.4, true),
+  'rocket open': (ctx) => drawRocket(ctx, { x: 1050, y: 450 }, 0.4, false),
+  'rocket launching': (ctx) => drawRocket(ctx, { x: 1050, y: 450, launch: 1 }, 0.4, false),
+  'rocket minimal': (ctx) => drawRocket(ctx, { x: 1050, y: 450 }, 1.3),
+};
+
+test('every space sprite draws without errors and with finite coordinates', () => {
+  const total = mockContext();
+  for (const [name, draw] of Object.entries(SPACE_SPRITES)) {
+    const single = mockContext();
+    draw(single.ctx);
+    assert.ok(single.calls.get('stroke') > 0 && single.calls.get('fill') > 0, `${name} draws strokes and fills`);
+    draw(total.ctx);
+  }
+  assert.ok(total.calls.get('stroke') > 400);
+  assert.ok(total.calls.get('fill') > 200);
+});
+
+test('a hidden alien draws nothing', () => {
+  const { ctx, calls } = mockContext();
+  drawAlien(ctx, { x: 400, y: 450, mode: 'awake', hidden: true, lives: 5 }, 0.6);
+  drawAlien(ctx, { x: 400, y: 450, mode: 'arriving', hidden: true, lives: 5 }, 0.6);
+  assert.equal(calls.size, 0);
+});
+
+test('a rocket lifts by half the launch acceleration times the launch time squared, and not before it launches', () => {
+  const translates = (goal) => {
+    const { ctx, log } = recordingContext();
+    drawRocket(ctx, goal, 0.7, false);
+    return log.filter((line) => line.startsWith('translate(1050,'));
+  };
+  const rise = (launch) => 0.5 * LAUNCH.accel * launch ** 2;
+  assert.ok(translates({ x: 1050, y: 450, launch: 1 }).includes(`translate(1050,${450 - rise(1)})`));
+  assert.ok(translates({ x: 1050, y: 450, launch: 1.5 }).includes(`translate(1050,${450 - rise(1.5)})`));
+  assert.ok(translates({ x: 1050, y: 450 }).includes('translate(1050,450)'));
+  assert.ok(translates({ x: 1050, y: 450, launch: 0 }).includes('translate(1050,450)'));
+});
+
+test('a rocket at launch 0 is already launching, and one with no launch is not', () => {
+  const log = (goal) => {
+    const { ctx, log: lines } = recordingContext();
+    drawRocket(ctx, goal, 0.7, false);
+    return lines.join('\n');
+  };
+  const idle = log({ x: 1050, y: 450 });
+  const lit = log({ x: 1050, y: 450, launch: 0 });
+  assert.ok(lit.includes(`=fillStyle:${COLORS.carrot}`) && !idle.includes(`=fillStyle:${COLORS.carrot}`), 'only a launching rocket has a flame');
+});
+
+test('the rocket light follows the locked argument, not goal.locked', () => {
+  const fillsOf = (locked) => {
+    const { ctx, log } = recordingContext();
+    drawRocket(ctx, { x: 1050, y: 450, locked: !locked }, 0.7, locked);
+    return (color) => log.filter((line) => line === `=fillStyle:${color}`).length;
+  };
+  const locked = fillsOf(true);
+  const open = fillsOf(false);
+  assert.equal(locked(COLORS.goal), 0);
+  assert.ok(open(COLORS.goal) > 0);
+  assert.equal(locked(COLORS.comb), open(COLORS.comb) + 1, 'the red light is the only red fill that locking adds');
+});
+
+test('the scene draws every space enemy and shot through its drawer table', () => {
+  const { ctx, calls } = mockContext();
+  const game = createGame(levels);
+  game.state = 'playing';
+  const camera = createCamera();
+  const kinds = [
+    { kind: 'worm', x: 300, y: 495 },
+    { kind: 'microbe', x: 360, y: 495, shape: 'tall' },
+    { kind: 'redball', x: 420, y: 495, fly: true },
+    { kind: 'alien', x: 480, y: 495 },
+    { kind: 'squad', x: 540, y: 495 },
+  ];
+  for (const spec of kinds) game.world.enemies.push(createEnemy(spec));
+  for (const [i, kind] of ['meteor', 'plasma', 'laser'].entries()) game.world.projectiles.push({ kind, x: 300 + i * 60, y: 300, vx: 100, vy: 100, age: 0 });
+  assert.doesNotThrow(() => createScene(ctx).render({ game, camera, particles: createParticles(), time: 1.3, lang: 'en', muted: false }));
+  assert.ok(calls.get('stroke') > 100);
 });

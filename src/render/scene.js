@@ -36,6 +36,7 @@ import {
   drawMutedIcon,
 } from './sprites.js';
 import { HOUSE_SIZE, drawRabbit, drawDeer, drawSnake, drawMonkey, drawGrandma, drawHouse, drawCone, drawStick, drawBall, drawForestPortal } from './forest-sprites.js';
+import { drawWorm, drawMicrobe, drawRedBall, drawAlien, drawSquad, drawMeteor, drawPlasma, drawLaser } from './space-sprites.js';
 
 const ENEMY_DRAWERS = {
   carrot: drawCarrot,
@@ -56,9 +57,24 @@ const ENEMY_DRAWERS = {
   snake: drawSnake,
   monkey: drawMonkey,
   grandma: drawGrandma,
+  worm: drawWorm,
+  microbe: drawMicrobe,
+  redball: drawRedBall,
+  alien: drawAlien,
+  squad: drawSquad,
 };
 
-const PROJECTILE_DRAWERS = { bone: drawBone, fireball: drawFireball, shell: drawShell, cone: drawCone, stick: drawStick, ball: drawBall };
+const PROJECTILE_DRAWERS = {
+  bone: drawBone,
+  fireball: drawFireball,
+  shell: drawShell,
+  cone: drawCone,
+  stick: drawStick,
+  ball: drawBall,
+  meteor: drawMeteor,
+  plasma: drawPlasma,
+  laser: drawLaser,
+};
 
 const NO_HUD_INSET = { left: 0, right: 0, corner: 0 };
 
