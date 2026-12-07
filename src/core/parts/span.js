@@ -2,6 +2,7 @@ import { TILE } from '../../config.js';
 import { applyGravity, moveAndCollide } from '../physics.js';
 import { tileAt, roomAt } from '../level.js';
 import { baseEnemy } from './body.js';
+import { hop } from './moves.js';
 
 const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
 
@@ -43,22 +44,15 @@ function runTo(e, dt, x, cfg, weapon) {
 function fight(e, dt, foe, level, cfg, weapon) {
   const dx = foe.x - e.x;
   e.dir = Math.sign(dx) || e.dir;
-  weapon.windUp(e, dt);
+  weapon.windUp?.(e, dt);
   if (!e.winding && Math.abs(dx) > cfg.keepTiles * TILE) e.vx = Math.sign(dx) * cfg.speed;
   return weapon.fire(e, dt, foe, level);
-}
-
-function hop(e, dt, cfg) {
-  e.jumpTimer -= dt;
-  if (e.jumpTimer > 0 || !e.onGround) return;
-  e.vy = -cfg.jump;
-  e.jumpTimer = cfg.jumpEvery;
 }
 
 export const holdSpan = (cfg, weapon) => (e, dt, level, player) => {
   e.room ??= roomAt(level, e.x);
   if (e.onGround || !e.span) e.span = groundSpan(e, level);
-  weapon.settle(e);
+  weapon.settle?.(e);
   e.dizzy = Math.max(0, e.dizzy - dt);
   e.vx = 0;
   const foe = player && !player.dead && roomAt(level, player.x) === e.room ? player : null;
@@ -66,7 +60,7 @@ export const holdSpan = (cfg, weapon) => (e, dt, level, player) => {
   if (e.dizzy > 0 || !foe) {
     weapon.idle(e);
   } else {
-    const target = weapon.fetchTo(e);
+    const target = weapon.fetchTo?.(e) ?? null;
     if (target !== null) runTo(e, dt, clamp(target, e.span.left, e.span.right), cfg, weapon);
     else shot = fight(e, dt, foe, level, cfg, weapon);
     hop(e, dt, cfg);

@@ -33,12 +33,15 @@ export function startArriving(e, cfg) {
   e.vy = 0;
 }
 
-function sleep(e, level, player, cfg) {
-  const near = chasing(player) && roomAt(level, player.x) === roomAt(level, e.x) && Math.abs(player.x - e.x) <= cfg.wakeRange * TILE;
-  if (!near) return;
+export function wake(e, cfg) {
   e.mode = 'awake';
   e.inert = false;
   report(e, cfg, 'awake', { woke: true });
+}
+
+function sleep(e, level, player, cfg) {
+  const near = chasing(player) && roomAt(level, player.x) === roomAt(level, e.x) && Math.abs(player.x - e.x) <= cfg.wakeRange * TILE;
+  if (near) wake(e, cfg);
 }
 
 function gapAhead(e, level) {

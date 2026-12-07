@@ -7,7 +7,7 @@ const MONKEY_CHASE = { ...MONKEY, arriveTiles: 4, event: 'monkeyState' };
 
 export const monkey = recipe({
   body: chaser(MONKEY_CHASE),
-  parts: [() => livesState(MONKEY)],
+  parts: [livesState(MONKEY)],
   update: chase(MONKEY_CHASE),
   onStomp: severalLives(MONKEY, { onHit: reportChase(MONKEY_CHASE) }),
 });

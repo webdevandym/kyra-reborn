@@ -18,6 +18,20 @@ export function patrol(e, dt, level) {
   e.anim += dt * (e.speed / 20);
 }
 
+export function hop(e, dt, cfg) {
+  e.jumpTimer -= dt;
+  if (e.jumpTimer > 0 || !e.onGround) return;
+  e.vy = -cfg.jump;
+  e.jumpTimer = cfg.jumpEvery;
+}
+
+export const hopState = (cfg) => () => ({ jumpTimer: cfg.jumpEvery });
+
+export const hops = (cfg) => (e, dt) => {
+  if (e.inert || e.hidden || e.dizzy > 0) return;
+  hop(e, dt, cfg);
+};
+
 export const withDizzy = (move) => (e, dt, level, player) => {
   e.dizzy = Math.max(0, e.dizzy - dt);
   return move(e, dt, level, player);

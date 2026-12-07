@@ -1,18 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STEP, TILE, ROWS, FLYER, PLAYER, SKELETON, BONE, MONKEY, GRANDMA, STICK, BALL } from '../src/config.js';
+import { STEP, TILE, ROWS, FLYER, PLAYER, GRAVITY, SKELETON, BONE, MONKEY, GRANDMA, STICK, BALL } from '../src/config.js';
 import { parseLevel, roomAt } from '../src/core/level.js';
-import { recipe, inRoom } from '../src/core/recipe.js';
+import { recipe, inRoom, chain } from '../src/core/recipe.js';
 import { walker } from '../src/core/parts/body.js';
-import { flyer, withDizzy, patrol } from '../src/core/parts/moves.js';
+import { flyer, withDizzy, patrol, hopState, hops } from '../src/core/parts/moves.js';
 import { shrinkState, shrinks, twoLivesState, twoLives, livesState, severalLives } from '../src/core/parts/toughness.js';
-import { chaser, chase, startArriving, reportChase } from '../src/core/parts/chase.js';
-import { shooterState, volleyTick } from '../src/core/shooter.js';
+import { chaser, chase, startArriving, reportChase, wake } from '../src/core/parts/chase.js';
+import { shooterState, volleyState, volleyTick, volleyWeapon, calmVolley, hurtShooter } from '../src/core/shooter.js';
 import { aimedShot, sidewaysShot } from '../src/core/parts/shots.js';
 import { lobState, lobsBones } from '../src/core/parts/lob.js';
 import { fighter, holdSpan } from '../src/core/parts/span.js';
 import { stickState, sticksThenBalls } from '../src/core/parts/sticks.js';
-import { castleMap } from './helpers.js';
+import { castleMap, near } from './helpers.js';
 
 test('recipe builds one flat enemy from its body, then each part in order', () => {
   const built = recipe({
@@ -138,7 +138,7 @@ test('lobsBones takes its timing from its config', () => {
   const floor = (ROWS - 1) * TILE;
   const level = parseLevel({ id: 'lob', map: castleMap(['C' + '.'.repeat(18) + 'G', '#'.repeat(20)]) });
   const update = inRoom(lobsBones(cfg, BONE, withDizzy(patrol)));
-  const e = { ...walker(cfg)({ kind: 'skeleton', x: 6.5 * TILE, y: floor }), ...twoLivesState(), ...lobState(cfg) };
+  const e = { ...walker(cfg)({ kind: 'skeleton', x: 6.5 * TILE, y: floor }), ...twoLivesState(), ...lobState(cfg)() };
   const chicken = { x: 9.5 * TILE, y: floor, h: PLAYER.h, dead: false };
   const bones = [];
   for (let step = 1; step <= 66; step++) {
@@ -157,7 +157,7 @@ test('lobsBones takes its timing from its config', () => {
 const chaseFloor = (ROWS - 1) * TILE;
 const chaseLevel = () => parseLevel({ id: 'chase', map: castleMap(['C' + '.'.repeat(18) + 'G', '#'.repeat(20)]) });
 const chaseChicken = (x) => ({ x, y: chaseFloor, w: PLAYER.w, h: PLAYER.h, facing: 1, onGround: true, dead: false });
-const chaseRecipe = (cfg) => recipe({ body: chaser(cfg), parts: [() => livesState(MONKEY)], update: chase(cfg), onStomp: severalLives(MONKEY) });
+const chaseRecipe = (cfg) => recipe({ body: chaser(cfg), parts: [livesState(cfg)], update: chase(cfg), onStomp: severalLives(MONKEY) });
 
 test('chase reports the event name it is given', () => {
   const built = chaseRecipe({ ...MONKEY, arriveTiles: 4, event: 'testState' });
@@ -195,7 +195,7 @@ test('reportChase reports hits under the event name it is given', () => {
 });
 
 test('severalLives bounces while dizzy, hurts, and defeats at zero', () => {
-  const e = { ...livesState({ lives: 2 }), alive: true };
+  const e = { ...livesState({ lives: 2 })(), alive: true };
   assert.deepEqual(e, { lives: 2, dizzy: 0, alive: true });
   const hits = [];
   const stomp = severalLives({ dizzyTime: 0.4 }, { onHit: (who, result) => hits.push([who, result]) });
@@ -214,7 +214,7 @@ test('severalLives bounces while dizzy, hurts, and defeats at zero', () => {
 
 const fightCfg = (extra) => ({ ...GRANDMA, keepTiles: 4, giveUp: 1, arrive: 0.5, ...extra });
 const fightRecipe = (cfg) =>
-  recipe({ body: fighter(cfg), parts: [() => livesState(cfg), () => stickState(cfg)], update: holdSpan(cfg, sticksThenBalls(cfg, STICK, BALL)) });
+  recipe({ body: fighter(cfg), parts: [livesState(cfg), stickState(cfg)], update: holdSpan(cfg, sticksThenBalls(cfg, STICK, BALL)) });
 
 test('holdSpan keeps the distance it is given', () => {
   for (const [keepTiles, vx] of [[2, GRANDMA.speed], [4, 0]]) {
@@ -245,4 +245,147 @@ test('sticksThenBalls throws as many sticks as its config says', () => {
   assert.equal(e.stickAt, null);
   assert.equal(e.vx, 0);
   assert.equal(nextShot()?.kind, 'ball');
+});
+
+test('chain runs every update in order with the same arguments and returns the last result', () => {
+  const calls = [];
+  const step = (name, result) => (...args) => {
+    calls.push([name, ...args]);
+    return result;
+  };
+  const update = chain(step('a', 'first'), step('b', null), step('c', 'last'));
+  assert.equal(update('e', STEP, 'level', 'player'), 'last');
+  assert.deepEqual(calls, [
+    ['a', 'e', STEP, 'level', 'player'],
+    ['b', 'e', STEP, 'level', 'player'],
+    ['c', 'e', STEP, 'level', 'player'],
+  ]);
+});
+
+test("livesState, lobState and stickState are listed directly in a recipe's parts", () => {
+  const spec = { kind: 'x', x: 1, y: 2 };
+  const body = walker({ w: 10, h: 20, speed: 30 });
+  const lives = recipe({ body, parts: [livesState({ lives: 3 })] }).create(spec);
+  assert.equal(lives.lives, 3);
+  assert.equal(lives.dizzy, 0);
+  const lob = recipe({ body, parts: [lobState({ throwEvery: 0.7 })] }).create(spec);
+  assert.equal(lob.throwTimer, 0.7);
+  assert.equal(lob.winding, false);
+  assert.equal(lob.room, null);
+  const stick = recipe({ body, parts: [stickState({ throwEvery: 1.2 })] }).create(spec);
+  assert.equal(stick.throwTimer, 1.2);
+  assert.equal(stick.phase, 'sticks');
+  assert.equal(stick.hasStick, true);
+  assert.equal(stick.sticksThrown, 0);
+});
+
+const ownCfg = { ...MONKEY, jump: 500, wakeRange: 2, arriveTiles: 6, event: 'testState' };
+
+test("a chaser uses its own jump, wakeRange and arriveTiles, not the monkey's", () => {
+  const built = chaseRecipe(ownCfg);
+  const spec = { kind: 'monkey', x: 6.5 * TILE, y: chaseFloor };
+
+  const sleeper = built.create(spec);
+  built.update(sleeper, STEP, chaseLevel(), chaseChicken(9 * TILE));
+  assert.equal(sleeper.mode, 'asleep');
+  const woken = built.create(spec);
+  built.update(woken, STEP, chaseLevel(), chaseChicken(8 * TILE));
+  assert.equal(woken.mode, 'awake');
+
+  const walled = parseLevel({ id: 'wall', map: castleMap(['C' + '.'.repeat(11) + '#' + '.'.repeat(6) + 'G', '#'.repeat(20)]) });
+  const runner = built.create({ kind: 'monkey', x: 10.5 * TILE, y: chaseFloor });
+  Object.assign(runner, { mode: 'awake', inert: false });
+  const chicken = chaseChicken(17.5 * TILE);
+  assert.equal(roomAt(walled, runner.x), roomAt(walled, chicken.x));
+  let jumped = false;
+  for (let step = 0; step < 90 && !jumped; step++) {
+    built.update(runner, STEP, walled, chicken);
+    jumped = runner.vy < 0;
+  }
+  assert.ok(jumped, 'never jumped the wall');
+  assert.ok(near(runner.vy, -500 + GRAVITY * STEP), `vy ${runner.vy}`);
+
+  const arriver = built.create(spec);
+  startArriving(arriver, ownCfg);
+  const behind = chaseChicken(12.5 * TILE);
+  for (let step = 0; step < 200 && arriver.mode === 'arriving'; step++) built.update(arriver, STEP, chaseLevel(), behind);
+  assert.equal(arriver.mode, 'awake');
+  assert.equal(arriver.x, behind.x - 6 * TILE);
+});
+
+test("wake reports the cfg's event with woke true and makes the chaser solid", () => {
+  const e = { ...chaser(ownCfg)({ kind: 'monkey', x: 0, y: 0 }), lives: 3 };
+  assert.equal(e.mode, 'asleep');
+  assert.equal(e.inert, true);
+  wake(e, { event: 'testState' });
+  assert.equal(e.mode, 'awake');
+  assert.equal(e.inert, false);
+  assert.deepEqual(e.pending, [{ type: 'testState', state: 'awake', lives: 3, woke: true }]);
+});
+
+const volleyCfg = { ...GRANDMA, lives: 2, fireEvery: 0.1, windup: 0.05, volleyGap: 0.05, dizzyTime: 0.5, overheadDelay: 0, keepTiles: 4, jumpEvery: 99 };
+const volleyRules = { cfg: volleyCfg, minVolley: 2, maxVolley: 2, inRange: () => true, shoot: () => ({ kind: 'test' }) };
+
+test('holdSpan fires a volley weapon at a foe in its room and idles without one', () => {
+  const weapon = volleyWeapon(volleyRules);
+  assert.deepEqual(Object.keys(weapon).sort(), ['fire', 'idle']);
+  const built = recipe({ body: fighter(volleyCfg), parts: [volleyState(volleyRules)], update: holdSpan(volleyCfg, weapon) });
+  const level = chaseLevel();
+  const chicken = chaseChicken(9.5 * TILE);
+  const e = built.create({ kind: 'grandma', x: 6.5 * TILE, y: chaseFloor });
+  let shot = null;
+  let steps = 0;
+  while (!shot && steps < 60) {
+    shot = built.update(e, STEP, level, chicken);
+    steps += 1;
+  }
+  assert.deepEqual(shot, { kind: 'test' });
+  assert.ok(steps * STEP >= volleyCfg.fireEvery - 1e-9, `shot after ${steps} steps`);
+  assert.equal(e.shotsLeft, 1);
+  assert.equal(built.update(e, STEP, level, null), null);
+  assert.equal(e.winding, false);
+  assert.equal(e.shotsLeft, 0);
+});
+
+test('hops lifts a grounded body every jumpEvery seconds and never while inert, hidden or dizzy', () => {
+  const cfg = { w: 20, h: 30, speed: 50, jump: 500, jumpEvery: 0.5 };
+  assert.deepEqual(hopState(cfg)(), { jumpTimer: 0.5 });
+  const built = recipe({ body: walker(cfg), parts: [hopState(cfg)], update: hops(cfg) });
+  const spec = { kind: 'x', x: 6.5 * TILE, y: chaseFloor };
+  const e = built.create(spec);
+  let steps = 0;
+  while (e.vy === 0 && steps < 200) {
+    built.update(e, STEP, null, null);
+    steps += 1;
+  }
+  assert.equal(e.vy, -500);
+  assert.ok(Math.abs(steps * STEP - cfg.jumpEvery) <= STEP + 1e-9, `lifted after ${steps} steps`);
+  assert.equal(e.jumpTimer, cfg.jumpEvery);
+  Object.assign(e, { vy: 0, jumpTimer: 0, onGround: false });
+  built.update(e, STEP, null, null);
+  assert.equal(e.vy, 0);
+  for (const [block, vy] of [[{}, -500], [{ inert: true }, 0], [{ hidden: true }, 0], [{ dizzy: 0.2 }, 0]]) {
+    const held = Object.assign(built.create(spec), { jumpTimer: 0 }, block);
+    built.update(held, STEP, null, null);
+    assert.equal(held.vy, vy, JSON.stringify(block));
+  }
+});
+
+test('calmVolley leaves a shooter one full fireEvery away from its next shot', () => {
+  const cfg = { lives: 3, fireEvery: 0.3, windup: 0.05, volleyGap: 0.05, dizzyTime: 1, overheadDelay: 0 };
+  const rules = { ...volleyRules, cfg };
+  const worked = () => ({ ...shooterState(cfg, 2), winding: true, shotsLeft: 1, cooldown: 0, overheadFor: 0.4 });
+  const e = worked();
+  calmVolley(e, cfg);
+  assert.equal(e.winding, false);
+  assert.equal(e.shotsLeft, 0);
+  assert.equal(e.cooldown, cfg.fireEvery);
+  assert.equal(e.overheadFor, 0);
+  const chicken = { x: 100, y: 450, h: 40, dead: false };
+  let ticks = 0;
+  while (!volleyTick(e, STEP, null, chicken, rules) && ticks < 100) ticks += 1;
+  assert.ok(Math.abs((ticks + 1) * STEP - cfg.fireEvery) <= 2 * STEP, `shot after ${ticks + 1} ticks`);
+  const hurt = worked();
+  hurtShooter(hurt, cfg);
+  assert.deepEqual(hurt, { ...shooterState(cfg, 2), lives: 2, dizzy: 1, cooldown: 0.3 });
 });

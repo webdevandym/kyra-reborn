@@ -60,13 +60,26 @@ export function updateShooter(e, dt, level, player, rules) {
 
 export const volleys = (rules) => (e, dt, level, player) => updateShooter(e, dt, level, player, rules);
 
-export function hurtShooter(e, cfg) {
-  e.lives -= 1;
-  e.dizzy = cfg.dizzyTime;
+export const volleyWeapon = (rules) => ({
+  idle(e) {
+    e.winding = false;
+    e.shotsLeft = 0;
+    e.cooldown = Math.max(e.cooldown, rules.cfg.windup + STEP);
+  },
+  fire: (e, dt, foe, level) => volleyTick(e, dt, level, foe, rules),
+});
+
+export function calmVolley(e, cfg) {
   e.winding = false;
   e.shotsLeft = 0;
   e.cooldown = cfg.fireEvery;
   e.overheadFor = 0;
+}
+
+export function hurtShooter(e, cfg) {
+  e.lives -= 1;
+  e.dizzy = cfg.dizzyTime;
+  calmVolley(e, cfg);
 }
 
 export function stompShooter(e, cfg, defeat) {

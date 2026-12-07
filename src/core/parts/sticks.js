@@ -1,7 +1,7 @@
 import { TILE, STEP, GRAVITY } from '../../config.js';
 import { aimedShot } from './shots.js';
 
-export const stickState = (cfg) => ({
+export const stickState = (cfg) => () => ({
   phase: 'sticks',
   sticksThrown: 0,
   hasStick: true,

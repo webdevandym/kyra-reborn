@@ -35,7 +35,7 @@ export const twoLives = (cfg, { onHit } = {}) => (e) => {
   return result;
 };
 
-export const livesState = (cfg) => ({ lives: cfg.lives, dizzy: 0 });
+export const livesState = (cfg) => () => ({ lives: cfg.lives, dizzy: 0 });
 
 export const severalLives = (cfg, { onHit } = {}) => (e) => {
   if (e.dizzy > 0) return 'bounce';

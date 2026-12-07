@@ -1,7 +1,7 @@
 import { TILE, STEP } from '../../config.js';
 import { roomAt } from '../level.js';
 
-export const lobState = (cfg) => ({ throwTimer: cfg.throwEvery, winding: false, room: null });
+export const lobState = (cfg) => () => ({ throwTimer: cfg.throwEvery, winding: false, room: null });
 
 function inThrowRange(e, level, player, cfg) {
   return Boolean(player) && !player.dead && roomAt(level, player.x) === e.room && Math.abs(player.x - e.x) <= cfg.throwRange * TILE;

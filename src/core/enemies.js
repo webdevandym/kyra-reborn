@@ -52,7 +52,7 @@ const deer = recipe({
 
 const skeleton = recipe({
   body: walker(SKELETON),
-  parts: [twoLivesState, () => lobState(SKELETON)],
+  parts: [twoLivesState, lobState(SKELETON)],
   update: inRoom(lobsBones(SKELETON, BONE, withDizzy(patrol))),
   onStomp: twoLives(SKELETON, { onHit: resetLob(SKELETON) }),
 });
