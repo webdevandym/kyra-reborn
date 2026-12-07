@@ -6,21 +6,23 @@ export function shooterState(cfg, minVolley) {
 
 export const volleyState = (rules) => () => shooterState(rules.cfg, rules.minVolley);
 
+function holdFire(e, cfg) {
+  e.winding = false;
+  e.shotsLeft = 0;
+  e.cooldown = Math.max(e.cooldown, cfg.windup + STEP);
+}
+
 export function volleyTick(e, dt, level, player, rules) {
   const { cfg } = rules;
   if (!player) return null;
   if (!rules.inRange(e, level, player)) {
-    e.winding = false;
-    e.shotsLeft = 0;
-    e.cooldown = Math.max(e.cooldown, cfg.windup + STEP);
+    holdFire(e, cfg);
     return null;
   }
   if (rules.overhead?.(e, level, player)) {
     e.overheadFor += dt;
     if (e.overheadFor < cfg.overheadDelay) {
-      e.winding = false;
-      e.shotsLeft = 0;
-      e.cooldown = Math.max(e.cooldown, cfg.windup + STEP);
+      holdFire(e, cfg);
       return null;
     }
   } else {
@@ -61,11 +63,7 @@ export function updateShooter(e, dt, level, player, rules) {
 export const volleys = (rules) => (e, dt, level, player) => updateShooter(e, dt, level, player, rules);
 
 export const volleyWeapon = (rules) => ({
-  idle(e) {
-    e.winding = false;
-    e.shotsLeft = 0;
-    e.cooldown = Math.max(e.cooldown, rules.cfg.windup + STEP);
-  },
+  idle: (e) => holdFire(e, rules.cfg),
   fire: (e, dt, foe, level) => volleyTick(e, dt, level, foe, rules),
 });
 
