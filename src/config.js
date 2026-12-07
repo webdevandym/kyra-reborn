@@ -92,6 +92,8 @@ export const PORTAL = { w: 50, h: 70, grow: 0.5 };
 export const DOOR = { w: 44, h: 72 };
 export const MOVER = { range: 2, period: 5, phasePerCol: 1.3 };
 export const LIFT = { range: 2, period: 4, phasePerCol: 1.3 };
+export const STEPS = { wobble: 0.4, fallAccel: 1800 };
+export const PLANET = { radius: 20, triggerTiles: 10, lowerTime: 1.2, period: 2.6, swingAngle: 0.45 };
 export const RAIN = { dry: 2.4, warn: 0.8, rain: 1.6, dropSpeed: 600, width: 2, phasePerCol: 0.7 };
 
 export const CRYSTAL = { size: 26 };

@@ -6,6 +6,8 @@ import { bodyRect, centeredRect, overlaps } from './rect.js';
 import { shiftX } from './physics.js';
 import { roomIndex, solidTop } from './level.js';
 import { createMover, updateMovers } from './platforms.js';
+import { createStep, updateSteps, touchSteps, standingSteps } from './steps.js';
+import { createPlanet, updatePlanets, planetHits } from './planets.js';
 import { createRainCloud, rainPhase, rainRect } from './hazards.js';
 import { createBubble, placeBubble, bubbleRect } from './bubbles.js';
 import { createCrab, updateCrab } from './crab.js';
@@ -48,6 +50,8 @@ export function createWorld(level, collected = new Set(), { start = null, monkey
     player: createPlayer(start ?? level.spawn),
     enemies: startingEnemies(level, firstRoom, monkey),
     movers: level.movers.map(createMover),
+    steps: level.steps.map(createStep),
+    planets: level.planets.map(createPlanet),
     rain: level.rainClouds.map((spec) => createRainCloud(spec, level)),
     crystals: level.crystals.filter((c) => !collected.has(c.id)).map((c) => ({ ...c })),
     projectiles: [],
@@ -84,20 +88,24 @@ export function stepWorld(world, dt, input) {
   const p = world.player;
 
   updateMovers(world.movers, world.time);
+  updateSteps(world.steps, dt, world.level);
   for (const cloud of world.rain) {
     if (rainPhase(cloud, before) !== 'rain' && rainPhase(cloud, world.time) === 'rain') {
       events.push({ type: 'rainStart', x: cloud.x, y: cloud.y });
     }
   }
+  if (p.ride?.state === 'gone') p.ride = null;
   if (p.ride && p.onGround) {
     shiftX(p, p.ride.dx, world.level);
     p.y += p.ride.dy;
   }
 
-  const { jumped, landed, popped } = updatePlayer(p, input, dt, world.level, world.movers);
+  const { jumped, landed, popped } = updatePlayer(p, input, dt, world.level, [...world.movers, ...standingSteps(world.steps)]);
+  const shaken = touchSteps(world.steps, p);
   if (jumped) events.push({ type: 'jump', x: p.x, y: p.y });
   if (landed) events.push({ type: 'land', x: p.x, y: p.y });
   if (popped) events.push({ type: 'bubblePop', x: p.x, y: p.y - p.h / 2 });
+  if (shaken) events.push({ type: 'stepShake', x: shaken.x + shaken.w / 2, y: shaken.y });
 
   for (const e of world.enemies) {
     const shot = updateEnemy(e, dt, world.level, p);
@@ -106,6 +114,7 @@ export function stepWorld(world, dt, input) {
     world.projectiles.push(shot);
     events.push({ type: PROJECTILES[shot.kind].event, x: shot.x, y: shot.y });
   }
+  updatePlanets(world.planets, dt, p);
   stepCrabs(world, dt, events);
   world.projectiles = world.projectiles.filter((f) => PROJECTILES[f.kind].move(f, dt, world.level, events));
 
@@ -151,6 +160,10 @@ export function stepWorld(world, dt, input) {
     }
   }
   world.enemies = world.enemies.filter((e) => e.alive);
+  if (p.invuln <= 0 && planetHits(world.planets, p)) {
+    if (!p.shieldAll) return die(world, events);
+    popShield(p, events);
+  }
 
   for (const f of world.projectiles) {
     if (p.invuln > 0 || !overlaps(bodyRect(p), projectileRect(f))) continue;
