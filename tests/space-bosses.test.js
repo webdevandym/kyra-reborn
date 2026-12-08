@@ -256,6 +256,20 @@ test('portal 1 leaves the sleeping alien asleep in part 2', () => {
   assert.deepEqual(ofType(later, 'alienState'), []);
 });
 
+test('after portal 2 an awake alien arrives 8 tiles in front of the chicken, out of plasma range', () => {
+  const run = begin();
+  const { game } = run;
+  warp(run, 0);
+  wakeAlien(run);
+  warp(run, 1);
+  const a = alienArrival(run);
+  const p = game.world.player;
+  assert.equal(ALIEN.arriveTiles, 8);
+  assert.equal(a.x - p.x, ALIEN.arriveTiles * TILE, 'in front of her, since behind her is the wall');
+  assert.ok(a.x - p.x > ALIEN.maxRange * TILE, 'too far away to shoot when it lands');
+  assert.equal(roomIndex(game.level, a.x), 2);
+});
+
 test('with the alien still asleep, portal 2 wakes it and it follows; after a death in part 3 it sleeps by the big saucer and the level can be finished', () => {
   const run = begin();
   const { game } = run;
@@ -377,7 +391,7 @@ test('after portal 2 the alien fires no sooner than ALIEN.fireEvery after it app
   assert.equal(a.mode, 'arriving');
   alienArrival(run);
   const wait = ticksToPlasma(run) * STEP;
-  assert.ok(near(wait, ALIEN.fireEvery, STEP + 1e-9), `first plasma ${wait} s after it appears`);
+  assert.ok(wait >= ALIEN.fireEvery - 1e-9, `first plasma ${wait} s after it appears`);
 });
 
 test('after falling into a pit the alien fires no sooner than ALIEN.fireEvery after it appears', () => {
@@ -389,7 +403,7 @@ test('after falling into a pit the alien fires no sooner than ALIEN.fireEvery af
   assert.equal(a.mode, 'arriving');
   alienArrival(run);
   const wait = ticksToPlasma(run) * STEP;
-  assert.ok(near(wait, ALIEN.fireEvery, STEP + 1e-9), `first plasma ${wait} s after it appears`);
+  assert.ok(wait >= ALIEN.fireEvery - 1e-9, `first plasma ${wait} s after it appears`);
 });
 
 test('after a respawn the alien woken again takes as long to fire its first plasma as at the first meeting', () => {

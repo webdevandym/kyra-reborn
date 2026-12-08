@@ -431,7 +431,7 @@ test('the awake alien fires plasma along the 8 directions in volleys, and never 
   assert.deepEqual(shotsOver(asleep, level, Math.round(5 / STEP), inRangeOnly), [], 'no plasma while asleep');
   assert.equal(asleep.mode, 'asleep');
 
-  const floor = [...'#'.repeat(60)].map((c, col) => (col === 36 || col === 44 ? '.' : c)).join('');
+  const floor = [...'#'.repeat(60)].map((c, col) => (Math.abs(col - 40) === ALIEN.arriveTiles ? '.' : c)).join('');
   const pits = testLevel(['C' + '.'.repeat(58) + 'G', floor]);
   const arriving = awakeAlien(pits, 41);
   alienArrives(arriving);
@@ -500,7 +500,7 @@ test('the alien keeps firing after it moves into the next room', () => {
   assert.ok(e.shotsLeft > 0, 'and is in the middle of a volley');
 
   alienFollows(e);
-  const second = chickenAt(32, 10);
+  const second = chickenAt(28, 10);
   const shots = [];
   let wound = false;
   for (let step = 1; step <= Math.round(6 / STEP); step++) {
@@ -530,7 +530,7 @@ test('alienFollows wakes a sleeping alien with woke true and sends it arriving; 
     ticks++;
   }
   assert.ok(Math.abs(ticks - Math.round(ALIEN.arriveDelay / STEP)) <= 1, `arrived after ${ticks} ticks`);
-  assert.deepEqual([sleeping.hidden, sleeping.inert, sleeping.x], [false, false, player.x - 4 * TILE], 'it arrives behind the chicken');
+  assert.deepEqual([sleeping.hidden, sleeping.inert, sleeping.x], [false, false, player.x - ALIEN.arriveTiles * TILE], 'it arrives behind the chicken');
   assert.deepEqual(sleeping.pending, []);
 
   const awake = awakeAlien(level, 30);

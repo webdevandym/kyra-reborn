@@ -128,6 +128,7 @@ function finishSpaceLevel(def) {
   assert.equal(alien.mode, 'arriving', 'the awake alien follows through portal 2');
   tickUntil(run, () => alien.mode === 'awake' && !alien.hidden, 'the alien arrives');
   assert.equal(roomIndex(level, alien.x), 2, 'the alien arrives in part 3');
+  assert.equal(alien.x - game.world.player.x, ALIEN.arriveTiles * TILE, 'it arrives ALIEN.arriveTiles in front of the chicken');
 
   stompOut(run, alien, Math.floor(level.savepoints[1].x / TILE));
   assert.equal(alien.alive, false);

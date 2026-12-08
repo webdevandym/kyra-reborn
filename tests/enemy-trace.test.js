@@ -562,8 +562,8 @@ function alienPitScenario() {
   return {
     level,
     e,
-    steps: 1000,
-    chicken: (step) => (step <= 2 ? chickenAt(colX(41)) : chickenAt(colX(53))),
+    steps: 1200,
+    chicken: (step) => (step <= 2 ? chickenAt(colX(41)) : chickenAt(colX(57))),
     before: { 700: (a) => alienArrives(a) },
     check(result) {
       const { ticks } = result;
@@ -575,7 +575,7 @@ function alienPitScenario() {
       assert.deepEqual([landed.x, landed.y], [colX(49), FLOOR]);
       const last = ticks[ticks.length - 1].e;
       assert.deepEqual([last.mode, last.hidden, last.alive], ['awake', false, true]);
-      assert.ok(Math.abs(last.x - colX(53)) <= ALIEN.speed * STEP * 2, 'beside the chicken');
+      assert.ok(Math.abs(last.x - colX(57)) <= ALIEN.speed * STEP * 2, 'beside the chicken');
     },
   };
 }
@@ -586,7 +586,7 @@ function alienDeadChickenScenario() {
   return {
     level,
     e,
-    steps: 1000,
+    steps: 1100,
     chicken: (step) => chickenAt(colX(step <= 2 ? 11 : 30), FLOOR, { dead: within(step, 301, 700) }),
     before: { 500: (a) => alienArrives(a) },
     check(result) {
@@ -602,7 +602,7 @@ function alienDeadChickenScenario() {
       }
       assert.ok(result.ticks.every((t) => !t.shot || !within(t.step, 301, 700)), 'no plasma at a dead chicken');
       const back = tickAt(result, 701);
-      assert.deepEqual([back.mode, back.hidden, back.x, back.y], ['awake', false, colX(26), FLOOR], 'it arrives as soon as she is back');
+      assert.deepEqual([back.mode, back.hidden, back.x, back.y], ['awake', false, colX(22), FLOOR], 'it arrives as soon as she is back');
       assert.ok(shotsOf(result, 'plasma').some((t) => t.step > 701), 'and fires at her');
     },
   };
@@ -622,7 +622,7 @@ function alienFarSideScenario() {
       assert.ok(tickAt(result, 1).pending.some((p) => p.type === 'alienState' && p.woke === true), 'it woke to follow');
       const arrived = ticks.find((t) => t.e.mode === 'awake');
       assert.ok(Math.abs(arrived.step - ALIEN.arriveDelay / STEP) <= 1, `arrived at step ${arrived.step}`);
-      assert.deepEqual([arrived.e.x, arrived.e.y, arrived.e.dir, arrived.e.hidden], [colX(16), FLOOR, -1, false], 'on the far side, facing her');
+      assert.deepEqual([arrived.e.x, arrived.e.y, arrived.e.dir, arrived.e.hidden], [colX(20), FLOOR, -1, false], 'on the far side, facing her');
       assert.ok(ticks.every((t) => t.e.x - t.e.w / 2 >= 11 * TILE), 'never outside her room');
       assert.ok(shotsOf(result, 'plasma').length > 0, 'it fires at her');
     },

@@ -7,7 +7,7 @@ import { hopState, hops } from './parts/moves.js';
 import { livesState, severalLives } from './parts/toughness.js';
 import { aimedShot } from './parts/shots.js';
 
-export const ALIEN_CHASE = { ...ALIEN, arriveTiles: 4, event: 'alienState' };
+export const ALIEN_CHASE = { ...ALIEN, event: 'alienState' };
 
 export const ALIEN_RULES = {
   cfg: ALIEN,
