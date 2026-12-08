@@ -1,52 +1,10 @@
-import { COLORS, BOIL, PORTAL, MONKEY, GRANDMA } from '../config.js';
+import { COLORS, PORTAL, MONKEY, GRANDMA } from '../config.js';
 import { inkShape, inkEllipse, inkLine, inkPoly, inkRect } from './ink.js';
-import { dot, flip } from './kit.js';
-import { hearts, dizzyStars } from './status.js';
+import { dot, pen, begin, tube, circle, quads } from './kit.js';
+import { status } from './status.js';
 
 const HOUSE_K = 1.4;
 export const HOUSE_SIZE = { w: 152 * HOUSE_K, h: 150 * HOUSE_K };
-
-const pen = (k) => (width, seed, extra) => ({ width: width / k, jitter: BOIL.jitter / k, offset: 1.6 / k, seed, ...extra });
-
-function begin(ctx, x, y, dir, k) {
-  ctx.save();
-  flip(ctx, x, y, dir);
-  ctx.scale(k, k);
-  return pen(k);
-}
-
-function tube(ctx, k, points, thickness, color, seed, edge = 2) {
-  const jitter = BOIL.jitter / k;
-  inkLine(ctx, points, { width: thickness + (2 * edge) / k, jitter, seed });
-  inkLine(ctx, points, { stroke: color, width: thickness, jitter, seed: seed + 1 });
-}
-
-function circle(ctx, cx, cy, r, options) {
-  inkEllipse(ctx, cx, cy, r, r, options);
-}
-
-function quads(start, ...segments) {
-  const points = [start];
-  let [px, py] = start;
-  for (const [cx, cy, ex, ey] of segments) {
-    for (let i = 1; i <= 6; i++) {
-      const t = i / 6;
-      const m = 1 - t;
-      points.push([m * m * px + 2 * m * t * cx + t * t * ex, m * m * py + 2 * m * t * cy + t * t * ey]);
-    }
-    px = ex;
-    py = ey;
-  }
-  return points;
-}
-
-function status(ctx, { x, y }, time, seed, { lives = 0, dizzy = 0, heartsY, starsY }) {
-  ctx.save();
-  ctx.translate(x, y);
-  hearts(ctx, lives, heartsY, time, seed);
-  if (dizzy > 0) dizzyStars(ctx, starsY, time, seed + 10);
-  ctx.restore();
-}
 
 function scenery(ctx, x, y, s) {
   ctx.save();

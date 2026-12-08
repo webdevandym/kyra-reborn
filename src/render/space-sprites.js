@@ -1,52 +1,10 @@
-import { COLORS, BOIL, TILE, ALIEN, SQUAD, PLANET, LAUNCH } from '../config.js';
+import { COLORS, TILE, ALIEN, SQUAD, PLANET, LAUNCH } from '../config.js';
 import { inkShape, inkEllipse, inkLine, inkPoly, rectPoints } from './ink.js';
-import { dot, flip } from './kit.js';
-import { hearts, dizzyStars } from './status.js';
-
-const pen = (k) => (width, seed, extra) => ({ width: width / k, jitter: BOIL.jitter / k, offset: 1.6 / k, seed, ...extra });
-
-function begin(ctx, x, y, dir, k) {
-  ctx.save();
-  flip(ctx, x, y, dir);
-  ctx.scale(k, k);
-  return pen(k);
-}
-
-function tube(ctx, k, points, thickness, color, seed, edge = 2) {
-  const jitter = BOIL.jitter / k;
-  inkLine(ctx, points, { width: thickness + (2 * edge) / k, jitter, seed });
-  inkLine(ctx, points, { stroke: color, width: thickness, jitter, seed: seed + 1 });
-}
-
-function circle(ctx, cx, cy, r, options) {
-  inkEllipse(ctx, cx, cy, r, r, options);
-}
+import { dot, pen, begin, tube, circle, quads } from './kit.js';
+import { status } from './status.js';
 
 function blob(ctx, x, y, w, h, options) {
   inkShape(ctx, rectPoints(x, y, w, h), options);
-}
-
-function quads(start, ...segments) {
-  const points = [start];
-  let [px, py] = start;
-  for (const [cx, cy, ex, ey] of segments) {
-    for (let i = 1; i <= 6; i++) {
-      const t = i / 6;
-      const m = 1 - t;
-      points.push([m * m * px + 2 * m * t * cx + t * t * ex, m * m * py + 2 * m * t * cy + t * t * ey]);
-    }
-    px = ex;
-    py = ey;
-  }
-  return points;
-}
-
-function status(ctx, { x, y }, time, seed, { lives = 0, dizzy = 0, heartsY, starsY }) {
-  ctx.save();
-  ctx.translate(x, y);
-  hearts(ctx, lives, heartsY, time, seed);
-  if (dizzy > 0) dizzyStars(ctx, starsY, time, seed + 10);
-  ctx.restore();
 }
 
 function sticks(ctx, o, list, seed, color = COLORS.ink) {
@@ -351,7 +309,7 @@ export function drawPlanet(ctx, planet, time, seed = 1581) {
   const ring = (from) => Array.from({ length: 9 }, (_, i) => [Math.cos(from + (i / 8) * Math.PI) * 34, Math.sin(from + (i / 8) * Math.PI) * 8]);
   ctx.save();
   ctx.translate(bx, by);
-  ctx.rotate(-0.2 + Math.atan2(bx - x, by) * 0.5);
+  ctx.rotate(-0.5 * Math.atan2(bx - x, by));
   ctx.scale(k, k);
   inkLine(ctx, ring(Math.PI), o(4.4, seed + 1));
   circle(ctx, 0, 0, 18, o(2.4, seed + 2, { fill: COLORS.platform }));

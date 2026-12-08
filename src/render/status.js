@@ -13,3 +13,11 @@ export function dizzyStars(ctx, y, time, seed) {
     drawStar(ctx, Math.cos(a) * 18, y + Math.sin(a) * 5, 5, COLORS.star, seed + i);
   }
 }
+
+export function status(ctx, { x, y }, time, seed, { lives = 0, dizzy = 0, heartsY, starsY }) {
+  ctx.save();
+  ctx.translate(x, y);
+  hearts(ctx, lives, heartsY, time, seed);
+  if (dizzy > 0) dizzyStars(ctx, starsY, time, seed + 10);
+  ctx.restore();
+}

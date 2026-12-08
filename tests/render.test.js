@@ -588,20 +588,28 @@ test('the rocket light follows the locked argument, not goal.locked', () => {
   assert.equal(locked(COLORS.comb), open(COLORS.comb) + 1, 'the red light is the only red fill that locking adds');
 });
 
+const SPACE_SCENE_KINDS = [
+  { label: 'worm', enemy: { kind: 'worm', x: 300, y: 495 }, color: COLORS.worm },
+  { label: 'tall microbe', enemy: { kind: 'microbe', x: 300, y: 495, shape: 'tall' }, color: COLORS.microbeTall },
+  { label: 'red ball', enemy: { kind: 'redball', x: 300, y: 495, fly: true }, color: COLORS.heart },
+  { label: 'alien', enemy: { kind: 'alien', x: 300, y: 495 }, color: COLORS.alien },
+  { label: 'squad alien', enemy: { kind: 'squad', x: 300, y: 495 }, color: COLORS.squadHead },
+  { label: 'meteor', shot: { kind: 'meteor', x: 300, y: 300, vx: 100, vy: 100, age: 0 }, color: COLORS.meteor },
+  { label: 'plasma', shot: { kind: 'plasma', x: 300, y: 300, vx: 100, vy: 100, age: 0 }, color: COLORS.plasma },
+  { label: 'laser', shot: { kind: 'laser', x: 300, y: 300, vx: 100, vy: 100, age: 0 }, color: COLORS.laser },
+];
+
 test('the scene draws every space enemy and shot through its drawer table', () => {
-  const { ctx, calls } = mockContext();
-  const game = createGame(levels);
-  game.state = 'playing';
-  const camera = createCamera();
-  const kinds = [
-    { kind: 'worm', x: 300, y: 495 },
-    { kind: 'microbe', x: 360, y: 495, shape: 'tall' },
-    { kind: 'redball', x: 420, y: 495, fly: true },
-    { kind: 'alien', x: 480, y: 495 },
-    { kind: 'squad', x: 540, y: 495 },
-  ];
-  for (const spec of kinds) game.world.enemies.push(createEnemy(spec));
-  for (const [i, kind] of ['meteor', 'plasma', 'laser'].entries()) game.world.projectiles.push({ kind, x: 300 + i * 60, y: 300, vx: 100, vy: 100, age: 0 });
-  assert.doesNotThrow(() => createScene(ctx).render({ game, camera, particles: createParticles(), time: 1.3, lang: 'en', muted: false }));
-  assert.ok(calls.get('stroke') > 100);
+  const fillsOf = (color, { enemy, shot } = {}) => {
+    const { ctx, log } = recordingContext();
+    const game = createGame(levels);
+    game.state = 'playing';
+    if (enemy) game.world.enemies.push(createEnemy(enemy));
+    if (shot) game.world.projectiles.push(shot);
+    createScene(ctx).render({ game, camera: createCamera(), particles: createParticles(), time: 1.3, lang: 'en', muted: false });
+    return log.filter((line) => line === `=fillStyle:${color}`).length;
+  };
+  for (const { label, color, ...extra } of SPACE_SCENE_KINDS) {
+    assert.ok(fillsOf(color, extra) > fillsOf(color), `the scene paints ${label} in its own colour`);
+  }
 });
