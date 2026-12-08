@@ -14,7 +14,7 @@ import { createCrab, updateCrab } from './crab.js';
 import { PROJECTILES } from './projectiles.js';
 import { hurtShooter } from './shooter.js';
 import { startArriving } from './monkey.js';
-import { alienArrives, alienFollows } from './alien.js';
+import { alienFollows, napBySaucer } from './alien.js';
 import { BOSSES, createSaucer, stepSaucer, returnToSaucer } from './saucer.js';
 
 const KNOCKBACK = { spider: SPIDER.knockback, shark: SHARK.knockback, monkey: MONKEY.knockback, grandma: GRANDMA.knockback, alien: ALIEN.knockback, squad: SQUAD.knockback };
@@ -35,9 +35,9 @@ function startingEnemies(level, firstRoom, memory) {
     }
     const seen = memory[spec.kind];
     if (seen?.state === 'dead') continue;
-    const e = createEnemy(spec);
+    const homeBehind = spec.kind === 'alien' && roomIndex(level, spec.x) < firstRoom;
+    const e = createEnemy(homeBehind ? { ...spec, ...napBySaucer(level) } : spec);
     if (seen) e.lives = seen.lives;
-    if (spec.kind === 'alien' && seen?.state === 'awake') alienArrives(e);
     enemies.push(e);
   }
   return enemies;

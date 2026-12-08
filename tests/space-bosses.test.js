@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { TILE, STEP, RULES, ALIEN, SQUAD, LAUNCH, METEOR } from '../src/config.js';
 import { roomIndex } from '../src/core/level.js';
 import { createEnemy } from '../src/core/enemies.js';
-import { ALIEN_CHASE } from '../src/core/alien.js';
 import { createGame } from '../src/core/game.js';
 import { spaceDef, runSteps, types, near } from './helpers.js';
 
@@ -164,35 +163,53 @@ function launch(run) {
   return [...touch, ...tickUntil(run, () => run.game.state !== 'playing', 'the rocket lifts off')];
 }
 
-test('an awake alien arrives next to the chicken after a respawn, even in part 3', () => {
+function sleepsThrough(run, a, x, y) {
+  run.game.world.player.invuln = 99;
+  const waiting = [];
+  runSteps(Math.round(2 / STEP), () => waiting.push(...tick(run)));
+  assert.deepEqual([a.mode, a.hidden, a.inert, a.x, a.y], ['asleep', false, true, x, y], 'it keeps sleeping in its UFO');
+  assert.deepEqual(ofType(waiting, 'alienState'), []);
+}
+
+test('after a respawn in part 2 an awake alien is back asleep in its UFO with the lives it had left, and wakes as at the first meeting', () => {
+  const run = begin();
+  const { game } = run;
+  const spec = game.level.enemies.find((e) => e.kind === 'alien');
+  warp(run, 0);
+  assert.equal(stompOnce(run, wakeAlien(run)).result, 'hurt');
+  assert.deepEqual(game.alien, { state: 'awake', lives: ALIEN.lives - 1 });
+
+  const respawn = dieAndRespawn(run);
+  const { world, level } = game;
+  const back = alienOf(world);
+  assert.equal(roomIndex(level, world.player.x), 1);
+  assert.deepEqual([back.mode, back.hidden, back.inert, back.lives, back.x, back.y], ['asleep', false, true, ALIEN.lives - 1, spec.x, spec.y]);
+  assert.ok(Math.abs(back.x - world.player.x) > ALIEN.wakeRange * TILE, 'the savepoint is outside the wake range');
+  assert.deepEqual(ofType(respawn, 'alienState'), []);
+  sleepsThrough(run, back, spec.x, spec.y);
+
+  const woke = run.events.length;
+  wakeAlien(run);
+  assert.deepEqual(ofType(run.events.slice(woke), 'alienState'), [{ type: 'alienState', state: 'awake', lives: ALIEN.lives - 1, woke: true }]);
+});
+
+test('after a respawn in part 3 an awake alien sleeps in its UFO ALIEN.napTiles before the big saucer, out of the wake range of the restart', () => {
   const run = begin();
   const { game } = run;
   warp(run, 0);
-  const a = wakeAlien(run);
-  assert.equal(stompOnce(run, a).result, 'hurt');
-  assert.deepEqual(game.alien, { state: 'awake', lives: ALIEN.lives - 1 });
+  assert.equal(stompOnce(run, wakeAlien(run)).result, 'hurt');
+  warp(run, 1);
+  alienArrival(run);
 
-  for (const part of [1, 2]) {
-    if (part === 2) warp(run, 1);
-    dieAndRespawn(run);
-    const { world, level } = game;
-    const p = world.player;
-    const back = alienOf(world);
-    assert.ok(back, `part ${part + 1}: the alien is rebuilt`);
-    assert.deepEqual([back.mode, back.hidden, back.inert, back.lives], ['arriving', true, true, ALIEN.lives - 1], `part ${part + 1}: it is on its way`);
-    p.invuln = 99;
-    let ticks = 0;
-    while (back.mode !== 'awake' && ticks < 1000) {
-      tick(run);
-      ticks++;
-    }
-    assert.ok(Math.abs(ticks - Math.round(ALIEN.arriveDelay / STEP)) <= 1, `part ${part + 1}: arrived after ${ticks} ticks`);
-    assert.equal(roomIndex(level, back.x), part, `part ${part + 1}: it arrives in her part`);
-    assert.equal(roomIndex(level, p.x), part);
-    assert.ok(near(Math.abs(back.x - p.x), ALIEN_CHASE.arriveTiles * TILE, 1e-6), `part ${part + 1}: next to the chicken`);
-    assert.deepEqual([back.hidden, back.inert, back.lives], [false, false, ALIEN.lives - 1]);
-    assert.deepEqual(game.alien, { state: 'awake', lives: ALIEN.lives - 1 });
-  }
+  dieAndRespawn(run);
+  const { world, level } = game;
+  const back = alienOf(world);
+  const x = level.saucer.x - ALIEN.napTiles * TILE;
+  assert.equal(roomIndex(level, world.player.x), 2);
+  assert.deepEqual([back.mode, back.hidden, back.inert, back.lives, back.x, back.y], ['asleep', false, true, ALIEN.lives - 1, x, level.saucer.y]);
+  assert.ok(Math.abs(back.x - world.player.x) > ALIEN.wakeRange * TILE, 'the savepoint is outside the wake range');
+  sleepsThrough(run, back, x, level.saucer.y);
+  assert.deepEqual(squadsOf(world), [], 'the squad stays in the saucer while the alien sleeps beside it');
 });
 
 test('a sleeping alien stays asleep after a respawn in part 2, and a beaten alien stays beaten', () => {
@@ -239,7 +256,7 @@ test('portal 1 leaves the sleeping alien asleep in part 2', () => {
   assert.deepEqual(ofType(later, 'alienState'), []);
 });
 
-test('with the alien still asleep, portal 2 wakes it and it follows; after a death in part 3 it arrives in part 3 and the level can be finished', () => {
+test('with the alien still asleep, portal 2 wakes it and it follows; after a death in part 3 it sleeps by the big saucer and the level can be finished', () => {
   const run = begin();
   const { game } = run;
   warp(run, 0);
@@ -255,11 +272,12 @@ test('with the alien still asleep, portal 2 wakes it and it follows; after a dea
 
   dieAndRespawn(run);
   assert.deepEqual([game.world.player.x, game.world.player.y], [game.level.savepoints[1].x, game.level.savepoints[1].y]);
-  const back = alienArrival(run);
-  assert.equal(roomIndex(game.level, back.x), 2, 'after the respawn it arrives in part 3');
+  const back = alienOf(game.world);
+  assert.deepEqual([back.mode, back.x], ['asleep', game.level.saucer.x - ALIEN.napTiles * TILE], 'after the respawn it sleeps by the big saucer');
   assert.equal(back.lives, ALIEN.lives);
 
-  stompOut(run, back, game.level.rooms[2].left + 2 * TILE);
+  wakeAlien(run);
+  stompOut(run, back, game.world.saucer.x - 3 * TILE);
   for (let n = 1; n <= SQUAD.count; n++) stompOut(run, nextSquad(run), game.world.saucer.x - 3 * TILE);
   assert.equal(game.world.goal.locked, false);
   launch(run);
@@ -374,14 +392,18 @@ test('after falling into a pit the alien fires no sooner than ALIEN.fireEvery af
   assert.ok(near(wait, ALIEN.fireEvery, STEP + 1e-9), `first plasma ${wait} s after it appears`);
 });
 
-test('after a respawn the alien fires no sooner than ALIEN.fireEvery after it appears', () => {
+test('after a respawn the alien woken again takes as long to fire its first plasma as at the first meeting', () => {
+  const first = begin();
+  warp(first, 0);
+  wakeAlien(first);
+  const fresh = ticksToPlasma(first);
+
   const run = begin();
   warp(run, 0);
   armAlien(run);
   dieAndRespawn(run);
-  alienArrival(run);
-  const wait = ticksToPlasma(run) * STEP;
-  assert.ok(near(wait, ALIEN.fireEvery, STEP + 1e-9), `first plasma ${wait} s after it appears`);
+  wakeAlien(run);
+  assert.equal(ticksToPlasma(run), fresh);
 });
 
 test('no squad alien comes out before SQUAD.nextDelay after the alien is beaten next to the saucer, and one does after it', () => {

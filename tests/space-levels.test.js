@@ -185,6 +185,25 @@ test('level20 can be finished in a scripted run, ending in victory', () => {
   assert.equal(run.game.state, 'victory');
 });
 
+test('on levels 18 to 20 the alien naps after a part-3 respawn on clear ground in part 3, away from the savepoint and the other enemies', () => {
+  for (const id of ['level18', 'level19', 'level20']) {
+    const level = parseLevel(defOf(id));
+    const nap = { x: level.saucer.x - ALIEN.napTiles * TILE, y: level.saucer.y };
+    const savepoint = level.savepoints[1];
+    assert.equal(roomIndex(level, nap.x), 2, `${id}: the nap spot is in part 3`);
+    const cols = [Math.floor((nap.x - ALIEN.w / 2) / TILE), Math.floor((nap.x + ALIEN.w / 2 - 0.001) / TILE)];
+    const groundRow = nap.y / TILE;
+    for (const col of cols) {
+      assert.equal(tileAt(level, col, groundRow), 'solid', `${id}: ground under column ${col}`);
+      for (let row = Math.floor((nap.y - ALIEN.h) / TILE); row < groundRow; row++) assert.equal(tileAt(level, col, row), 'empty', `${id}: room for the alien at column ${col}, row ${row}`);
+    }
+    assert.ok(nap.x - savepoint.x > ALIEN.wakeRange * TILE, `${id}: the restart is outside the wake range`);
+    for (const e of level.enemies.filter((other) => other.kind !== 'alien')) {
+      assert.ok(Math.abs(e.x - nap.x) > 2 * TILE, `${id}: the ${e.kind} at column ${Math.floor(e.x / TILE)} is clear of the nap spot`);
+    }
+  }
+});
+
 test('on levels 18 and 19 the staircase pit costs a life', () => {
   for (const id of STAIRS) {
     const { game } = startLevel(defOf(id));

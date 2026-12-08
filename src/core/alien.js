@@ -53,6 +53,8 @@ export const alien = recipe({
 
 export const alienArrives = (e) => startArriving(e, ALIEN_CHASE);
 
+export const napBySaucer = (level) => ({ x: level.saucer.x - ALIEN.napTiles * TILE, y: level.saucer.y });
+
 export function alienFollows(e) {
   if (e.mode === 'asleep') wake(e, ALIEN_CHASE);
   if (e.alive) alienArrives(e);
