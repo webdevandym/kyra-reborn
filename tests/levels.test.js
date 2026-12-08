@@ -41,6 +41,7 @@ const ENEMY_CHARS = 'cZpb*vmgsSdfH';
 const SEA_CHARS = 'dfHoTPV';
 const SPACE_CHARS = 'WxXBYAQF@';
 const TAKEOFF_TILES = 3.5;
+const SIGN_BOARD = { charPx: 12, pad: 26, line: 22, rim: 16, post: 34 };
 const BANNED = {
   meadow: `*vR~mgsSOKD${SEA_CHARS}${SPACE_CHARS}`,
   sky: `cZpbmgsSOKD${SEA_CHARS}${SPACE_CHARS}`,
@@ -828,19 +829,42 @@ for (const def of levels) {
         }
       });
 
-      test(`${def.id}: no forced jump takes off under a high planet: the ${TAKEOFF_TILES} tiles before every rise in the floor, wall to jump or pit stay out of its swing`, () => {
-        const high = level.planets.filter((planet) => ground(planet.col) - Math.floor(planet.restY / TILE) === 4);
+      const reachOf = (planet) => planet.restY * Math.sin(PLANET.swingAngle) + PLANET.radius;
+      const isHigh = (planet) => ground(planet.col) - Math.floor(planet.restY / TILE) > 1;
+      const high = level.planets.filter(isHigh);
+      const outOfSwing = (left, right, planet) => right <= planet.x - reachOf(planet) || left >= planet.x + reachOf(planet);
+
+      test(`${def.id}: no forced jump takes off under a high planet: the ${TAKEOFF_TILES} tiles before every rise in the floor, wall to jump, pit or low planet stay out of its swing`, () => {
         assert.ok(high.length > 0, 'no high planets');
+        const edges = [];
         for (let col = 1; col < cols; col++) {
           if (walls.includes(col) || walls.includes(col - 1)) continue;
           const rise = ground(col) < ground(col - 1);
           const pit = ground(col) === ROWS && ground(col - 1) < ROWS;
-          if (!rise && !pit) continue;
-          const edge = col * TILE;
-          for (const planet of high) {
-            const reach = planet.restY * Math.sin(PLANET.swingAngle) + PLANET.radius;
-            const clear = edge <= planet.x - reach || edge - TAKEOFF_TILES * TILE >= planet.x + reach;
-            assert.ok(clear, `the jump at column ${col} takes off under the high planet at column ${planet.col}`);
+          if (rise || pit) edges.push({ x: col * TILE, what: `the jump at column ${col}` });
+        }
+        for (const planet of level.planets.filter((p) => !isHigh(p))) edges.push({ x: planet.x - reachOf(planet), what: `the jump over the low planet at column ${planet.col}` });
+        for (const { x, what } of edges) {
+          for (const planet of high) assert.ok(outOfSwing(x - TAKEOFF_TILES * TILE, x, planet), `${what} takes off under the high planet at column ${planet.col}`);
+        }
+      });
+
+      test(`${def.id}: a jump for the bubble never takes off under a high planet: its drift, widened by ${TAKEOFF_TILES} tiles each way, stays out of every high swing`, () => {
+        const [bubble] = level.bubbles;
+        const span = BUBBLE.range * TILE + BUBBLE.size / 2 + TAKEOFF_TILES * TILE;
+        for (const planet of high) assert.ok(outOfSwing(bubble.x - span, bubble.x + span, planet), `a jump for the bubble can take off under the high planet at column ${planet.col}`);
+      });
+
+      test(`${def.id}: no sign board, ${SIGN_BOARD.charPx} px a character in its widest language, hangs in front of a planet's swing or rope`, () => {
+        for (const sign of level.signs) {
+          const texts = LANGS.flatMap((lang) => [sign.key, `${sign.key}Touch`].map((key) => DICTS[lang].levels[def.id].signs[key])).filter(Boolean);
+          const lines = texts.map((text) => text.split('\n'));
+          const width = Math.max(...lines.flat().map((line) => [...line].length)) * SIGN_BOARD.charPx + SIGN_BOARD.pad;
+          const height = Math.max(...lines.map((l) => l.length)) * SIGN_BOARD.line + SIGN_BOARD.rim;
+          const bottom = sign.y - SIGN_BOARD.post;
+          for (const planet of level.planets) {
+            const apart = outOfSwing(sign.x - width / 2, sign.x + width / 2, planet) || bottom - height >= planet.restY + PLANET.radius;
+            assert.ok(apart, `the '${sign.key}' sign at column ${sign.col} hangs in front of the planet at column ${planet.col}`);
           }
         }
       });
