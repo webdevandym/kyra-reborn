@@ -84,6 +84,13 @@ export function createAudio({ muted = false } = {}) {
       tone({ type: 'triangle', from: 900, to: 420, dur: 0.07, vol: 0.14 });
       noise({ dur: 0.05, vol: 0.1, freq: 2400, delay: 0.01 });
     },
+    laser: () => tone({ type: 'square', from: 1500, to: 260, dur: 0.14, vol: 0.14 }),
+    launch: () => {
+      noise({ dur: 1.5, vol: 0.2, freq: 400 });
+      noise({ dur: 1.1, vol: 0.14, freq: 1000, delay: 0.4 });
+      noise({ dur: 0.7, vol: 0.1, freq: 2200, delay: 0.8 });
+      tone({ type: 'sawtooth', from: 80, to: 520, dur: 1.5, vol: 0.14 });
+    },
     bubble: () => notes([500, 780], { type: 'sine', dur: 0.09, vol: 0.28, gap: 0.05 }),
     bubblePop: () => tone({ type: 'sine', from: 900, to: 200, dur: 0.1, vol: 0.2 }),
     pearl: () => notes([784, 988, 1318], { type: 'triangle', dur: 0.12, vol: 0.25, gap: 0.07 }),

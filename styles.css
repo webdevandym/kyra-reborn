@@ -17,6 +17,7 @@
   --dot-castle: #8f8799;
   --dot-sea: #3aa7c9;
   --dot-forest: #2fa05e;
+  --dot-space: #8b7fd6;
   color-scheme: light;
 }
 
@@ -337,6 +338,10 @@ canvas {
 
 .carousel__dot[data-theme="forest"] {
   color: var(--dot-forest);
+}
+
+.carousel__dot[data-theme="space"] {
+  color: var(--dot-space);
 }
 
 .carousel__dot[data-picked] {

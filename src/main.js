@@ -27,6 +27,7 @@ const WORLD_ICONS = {
   castle: '<svg class="level-card__world" viewBox="0 0 24 18" aria-hidden="true"><path d="M5 17V5h3v2h2V5h4v2h2V5h3v12z"/><path d="M10 17v-4a2 2 0 0 1 4 0v4"/></svg>',
   sea: '<svg class="level-card__world" viewBox="0 0 30 18" aria-hidden="true"><path d="M2 9c3-4 6 4 9 0s6 4 9 0s5 3 8 0"/><path d="M2 15c3-4 6 4 9 0s6 4 9 0s5 3 8 0"/><circle cx="22" cy="3.5" r="2"/></svg>',
   forest: '<svg class="level-card__world" viewBox="0 0 30 18" aria-hidden="true"><path d="M8 17v-4M3 13l5-10 5 10z"/><path d="M22 17v-5"/><circle cx="22" cy="8" r="5"/></svg>',
+  space: '<svg class="level-card__world" viewBox="0 0 30 18" aria-hidden="true"><path d="M9 5h8c4 0 8 1.5 10 4c-2 2.5-6 4-10 4H9z"/><path d="M12 5L8.5 2v3M12 13l-3.5 3v-3M9 7.5L5 9l4 1.5"/><circle cx="17" cy="9" r="1.5"/></svg>',
 };
 
 const canvas = document.getElementById('game');
@@ -342,10 +343,10 @@ const BUTTON_ACTIONS = {
   mute: toggleMute,
 };
 
-function popMonkeyBubble() {
+function popWakeBubble(kind) {
   audio.sfx.bubblePop();
-  const monkey = game.world.enemies.find((enemy) => enemy.kind === 'monkey');
-  if (monkey) particles.poof(monkey.x, monkey.y - 46);
+  const sleeper = game.world.enemies.find((enemy) => enemy.kind === kind);
+  if (sleeper) particles.poof(sleeper.x, sleeper.y - 46);
 }
 
 function handleEvents(events) {
@@ -390,7 +391,14 @@ function handleEvents(events) {
       case 'shell':
       case 'cone':
       case 'ball':
+      case 'plasma':
         if (onScreen(e.x)) audio.sfx.shell();
+        break;
+      case 'meteor':
+        if (onScreen(e.x)) audio.sfx.fire();
+        break;
+      case 'laser':
+        if (onScreen(e.x)) audio.sfx.laser();
         break;
       case 'bubble':
         audio.sfx.bubble();
@@ -447,12 +455,28 @@ function handleEvents(events) {
         particles.sparkle(e.x - 14, e.y - 70, COLORS.star);
         break;
       case 'monkeyState':
-        if (e.state === 'awake' && e.woke) popMonkeyBubble();
+        if (e.state === 'awake' && e.woke) popWakeBubble('monkey');
+        break;
+      case 'alienState':
+        if (e.state === 'awake' && e.woke) popWakeBubble('alien');
         break;
       case 'grandmaOut':
       case 'houseGone':
         audio.sfx.pearl();
         particles.poof(e.x, e.y - 40);
+        break;
+      case 'squadOut':
+        audio.sfx.pearl();
+        particles.poof(e.x, e.y - 34);
+        break;
+      case 'stepShake':
+        audio.sfx.land();
+        particles.dust(e.x, e.y);
+        break;
+      case 'launch':
+        audio.sfx.launch();
+        particles.poof(e.x, e.y - 8);
+        particles.dust(e.x, e.y);
         break;
       case 'rainStart':
         if (onScreen(e.x)) audio.sfx.rain();
