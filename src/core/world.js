@@ -15,7 +15,7 @@ import { PROJECTILES } from './projectiles.js';
 import { hurtShooter } from './shooter.js';
 import { startArriving } from './monkey.js';
 import { alienArrives, alienFollows } from './alien.js';
-import { createSaucer, stepSaucer, returnToSaucer } from './saucer.js';
+import { BOSSES, createSaucer, stepSaucer, returnToSaucer } from './saucer.js';
 
 const KNOCKBACK = { spider: SPIDER.knockback, shark: SHARK.knockback, monkey: MONKEY.knockback, grandma: GRANDMA.knockback, alien: ALIEN.knockback, squad: SQUAD.knockback };
 const GOAL_BLOCKERS = new Set(['shark', 'snake', 'monkey', 'grandma', 'alien', 'squad']);
@@ -330,7 +330,7 @@ function onDefeat(world, e, events) {
     world.goal.locked = false;
     events.push({ type: 'goalOpen', x: world.goal.x, y: world.goal.y });
   }
-  if (e.kind === 'squad' && world.saucer) world.saucer.timer = SQUAD.nextDelay;
+  if (BOSSES.has(e.kind) && world.saucer) world.saucer.timer = SQUAD.nextDelay;
   if (e.kind === 'rat' && e.guard && !p.shield) {
     p.shield = true;
     events.push({ type: 'shieldUp', x: p.x, y: p.y - p.h });

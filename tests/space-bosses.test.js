@@ -119,6 +119,22 @@ function alienArrival(run) {
   return a;
 }
 
+function armAlien(run) {
+  const a = wakeAlien(run);
+  tickUntil(run, () => a.cooldown <= ALIEN.windup, 'the alien is winding up for a shot');
+  return a;
+}
+
+function ticksToPlasma(run) {
+  let ticks = 0;
+  while (ticks < 1000) {
+    const events = tick(run);
+    ticks++;
+    if (ofType(events, 'plasma').length) return ticks;
+  }
+  assert.fail('the alien never fired');
+}
+
 function nextSquad(run) {
   const { world } = run.game;
   park(run, world.saucer.x - 3 * TILE);
@@ -335,7 +351,63 @@ test('the next squad alien comes out SQUAD.nextDelay after the one before is bea
   assert.deepEqual(ofType(after, 'squadOut'), [], 'the saucer is empty');
 });
 
-test('beating the alien while the chicken stands at the saucer gives no hit for 1.5 s', () => {
+test('after portal 2 the alien fires no sooner than ALIEN.fireEvery after it appears', () => {
+  const run = begin();
+  warp(run, 0);
+  const a = armAlien(run);
+  warp(run, 1);
+  assert.equal(a.mode, 'arriving');
+  alienArrival(run);
+  const wait = ticksToPlasma(run) * STEP;
+  assert.ok(near(wait, ALIEN.fireEvery, STEP + 1e-9), `first plasma ${wait} s after it appears`);
+});
+
+test('after falling into a pit the alien fires no sooner than ALIEN.fireEvery after it appears', () => {
+  const run = begin();
+  warp(run, 0);
+  const a = armAlien(run);
+  Object.assign(a, { y: run.game.level.height + a.h + 5, vy: 0, onGround: false });
+  tick(run);
+  assert.equal(a.mode, 'arriving');
+  alienArrival(run);
+  const wait = ticksToPlasma(run) * STEP;
+  assert.ok(near(wait, ALIEN.fireEvery, STEP + 1e-9), `first plasma ${wait} s after it appears`);
+});
+
+test('after a respawn the alien fires no sooner than ALIEN.fireEvery after it appears', () => {
+  const run = begin();
+  warp(run, 0);
+  armAlien(run);
+  dieAndRespawn(run);
+  alienArrival(run);
+  const wait = ticksToPlasma(run) * STEP;
+  assert.ok(near(wait, ALIEN.fireEvery, STEP + 1e-9), `first plasma ${wait} s after it appears`);
+});
+
+test('no squad alien comes out before SQUAD.nextDelay after the alien is beaten next to the saucer, and one does after it', () => {
+  const run = begin();
+  const { game } = run;
+  warp(run, 0);
+  warp(run, 1);
+  const a = alienArrival(run);
+  const { world } = game;
+  const s = world.saucer;
+  Object.assign(a, { x: s.x - 2 * TILE, y: s.y, prevBottom: s.y, vx: 0, vy: 0, onGround: true, dizzy: 0 });
+  kill(run, a);
+  assert.equal(s.timer, SQUAD.nextDelay);
+
+  let ticks = 0;
+  let out = [];
+  while (!out.length && ticks < 1000) {
+    out = ofType(tick(run), 'squadOut');
+    ticks++;
+  }
+  assert.equal(out.length, 1, 'a squad alien comes out');
+  assert.ok(Math.abs(ticks - Math.round(SQUAD.nextDelay / STEP)) <= 1, `came out ${ticks} ticks after the alien was beaten`);
+  assert.equal(squadsOf(world).length, 1);
+});
+
+test('beating the alien while the chicken stands at the saucer gives no hit, and the squad alien that comes out SQUAD.nextDelay later lands clear of her', () => {
   for (const offset of [-1, 0, 1]) {
     const run = begin();
     const { game } = run;
@@ -355,7 +427,7 @@ test('beating the alien while the chicken stands at the saucer gives no hit for 
     const after = [];
     let squad = null;
     let landed = 0;
-    for (let i = 1; i <= Math.round(1.5 / STEP); i++) {
+    for (let i = 1; i <= Math.round((SQUAD.nextDelay + 1.5) / STEP); i++) {
       after.push(...tick(run));
       squad ??= squadsOf(world)[0] ?? null;
       if (!squad) continue;

@@ -3,7 +3,7 @@ import { roomAt } from './level.js';
 import { createEnemy } from './enemies.js';
 import { emergeFrom } from './squad.js';
 
-const BOSSES = new Set(['alien', 'squad']);
+export const BOSSES = new Set(['alien', 'squad']);
 const FULL = { beaten: 0, lives: SQUAD.lives };
 
 export function createSaucer(spec, squad) {

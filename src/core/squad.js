@@ -12,6 +12,7 @@ export const SQUAD_RULES = {
   minVolley: 1,
   maxVolley: 3,
   inRange: (e, level, player) => Math.abs(player.x - e.x) <= SQUAD.maxRange * TILE,
+  overhead: (e, level, player) => player.y < e.y - e.h && Math.abs(player.x - e.x) <= SQUAD.overhead * TILE,
   shoot: (e, player) => aimedShot(e, player, 'laser', LASER),
 };
 

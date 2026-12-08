@@ -29,12 +29,20 @@ function plasma(e, dt, level, player) {
   return null;
 }
 
+const chaseAlien = chase(ALIEN_CHASE);
+
+function chaseAndCalm(e, dt, level, player) {
+  const arriving = e.mode === 'arriving';
+  chaseAlien(e, dt, level, player);
+  if (arriving && e.mode === 'awake') calmVolley(e, ALIEN);
+}
+
 const reportAlien = reportChase(ALIEN_CHASE);
 
 export const alien = recipe({
   body: chaser(ALIEN_CHASE),
   parts: [livesState(ALIEN), volleyState(ALIEN_RULES), hopState(ALIEN)],
-  update: chain(hops(ALIEN), chase(ALIEN_CHASE), plasma),
+  update: chain(hops(ALIEN), chaseAndCalm, plasma),
   onStomp: severalLives(ALIEN, {
     onHit(e, result) {
       reportAlien(e, result);

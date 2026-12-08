@@ -599,6 +599,25 @@ test('the squad alien holds its span, approaches to SQUAD.keepTiles and fires la
   assert.deepEqual([walled.x, walled.y], [feet(29, 10).x, 11 * TILE], 'and it stays where it is');
 });
 
+test('a squad alien about to fire holds for SQUAD.overheadDelay while the chicken is above it within SQUAD.overhead tiles', () => {
+  const level = longFloor();
+  const limit = Math.round((SQUAD.overheadDelay + SQUAD.windup + 0.5) / STEP);
+  const firstStep = (offsetTiles) => {
+    const e = squadAt(60);
+    e.cooldown = 2 * STEP;
+    const above = { ...chickenAt(60, 10), x: e.x + offsetTiles * TILE, y: e.y - e.h - 1 };
+    assert.ok(SQUAD_RULES.inRange(e, level, above));
+    return shotsOver(e, level, limit, above, 1)[0]?.step;
+  };
+
+  assert.ok(firstStep(SQUAD.overhead + 0.5) <= 3, 'above but further than SQUAD.overhead tiles away it fires at once');
+  for (const offset of [0, -SQUAD.overhead, SQUAD.overhead]) {
+    const step = firstStep(offset);
+    assert.ok(step, `offset ${offset}: it fires after the hold`);
+    assert.ok(step * STEP >= SQUAD.overheadDelay, `offset ${offset}: first laser ${step * STEP} s in`);
+  }
+});
+
 test('an emerging squad alien is inert until it lands, then fights', () => {
   for (const side of [-1, 1]) {
     const level = longFloor();
