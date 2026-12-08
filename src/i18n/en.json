@@ -155,6 +155,33 @@
         "house": "A house at the end —\nwho lives there?",
         "grandma": "Grandma has 4 lives —\nwatch out for her sticks!"
       }
+    },
+    "level18": {
+      "name": "Moon Steps",
+      "signs": {
+        "stars": "Space! Stars everywhere —\njump on worms and microbes!",
+        "steps": "Steps fall —\nbe quick!",
+        "bubble": "The bubble lasts a while —\njump and float in it!",
+        "rocket": "Beat all the aliens\nto open the rocket!"
+      }
+    },
+    "level19": {
+      "name": "Crater Valley",
+      "signs": {
+        "steps": "Only the third step\nholds — hop quickly!",
+        "redball": "Beat the red ball\nto open the portal!",
+        "alien": "An alien sleeps here.\nIt has 5 lives!",
+        "squad": "Aliens wait in the saucer —\none at a time!"
+      }
+    },
+    "level20": {
+      "name": "Ringed Planets",
+      "signs": {
+        "planets": "Planets on strings!\nJump over the low ones",
+        "high": "Run under the high planets —\ndon't jump!",
+        "last": "The last level —\nthe hardest of all!",
+        "rocket": "Beat all the aliens,\nthen fly away!"
+      }
     }
   }
 }

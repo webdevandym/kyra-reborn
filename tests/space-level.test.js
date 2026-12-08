@@ -262,7 +262,7 @@ test('W x X B Y A Q F @ are unknown characters outside space', () => {
 
 test('forest and castle K and O parse exactly as before and every non-space level has empty steps, planets and savepoints and a null saucer', () => {
   const parsed = levels.map(parseLevel);
-  for (const level of parsed) {
+  for (const level of parsed.filter((l) => l.theme !== 'space')) {
     assert.deepEqual([level.steps, level.planets, level.savepoints, level.saucer], [[], [], [], null], level.id);
   }
   const forests = parsed.filter((l) => l.theme === 'forest');

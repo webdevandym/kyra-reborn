@@ -15,5 +15,8 @@ import level14 from './level14.js';
 import level15 from './level15.js';
 import level16 from './level16.js';
 import level17 from './level17.js';
+import level18 from './level18.js';
+import level19 from './level19.js';
+import level20 from './level20.js';
 
-export default [level1, level2, level3, level4, level5, level6, level7, level8, level9, level10, level11, level12, level13, level14, level15, level16, level17];
+export default [level1, level2, level3, level4, level5, level6, level7, level8, level9, level10, level11, level12, level13, level14, level15, level16, level17, level18, level19, level20];

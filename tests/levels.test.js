@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ROWS, MOVER, LIFT, TILE, BAT, GHOST, SPIDER, SHARK, DOLPHIN, FISH, BUBBLE, GOAL } from '../src/config.js';
+import { ROWS, MOVER, LIFT, TILE, BAT, GHOST, SPIDER, SHARK, DOLPHIN, FISH, BUBBLE, GOAL, ALIEN, SQUAD, PLANET } from '../src/config.js';
 import { HOUSE_SIZE } from '../src/render/forest-sprites.js';
 import { parseLevel, roomAt, solidTop, ROOM_KINDS } from '../src/core/level.js';
 import levels from '../src/levels/index.js';
@@ -32,11 +32,22 @@ const EXPECTED_COUNTS = {
   level15: { ...EMPTY_LAND, crystals: 27, movers: 0, rabbit: 4, deer: 3, snake: 3, monkey: 1 },
   level16: { ...EMPTY_LAND, crystals: 30, movers: 0, rabbit: 4, deer: 5, snake: 3, monkey: 1 },
   level17: { ...EMPTY_LAND, crystals: 33, movers: 0, rabbit: 5, deer: 4, snake: 3, monkey: 1 },
+  level18: { ...EMPTY_LAND, crystals: 27, movers: 0, worm: 3, microbe: 2, redball: 2, alien: 1, bubble: 1, teal: 1, pearl: 0 },
+  level19: { ...EMPTY_LAND, crystals: 27, movers: 0, worm: 3, microbe: 4, redball: 2, alien: 1, bubble: 1, teal: 1, pearl: 0 },
+  level20: { ...EMPTY_LAND, crystals: 25, movers: 0, worm: 3, microbe: 4, redball: 2, alien: 1, bubble: 1, teal: 1, pearl: 0 },
 };
-const ENEMY_KINDS = ['carrot', 'zombie', 'propeller', 'bee', 'star', 'bat', 'rat', 'ghost', 'skeleton', 'spider', 'dolphin', 'fish', 'shark', 'rabbit', 'deer', 'snake', 'monkey'];
+const ENEMY_KINDS = ['carrot', 'zombie', 'propeller', 'bee', 'star', 'bat', 'rat', 'ghost', 'skeleton', 'spider', 'dolphin', 'fish', 'shark', 'rabbit', 'deer', 'snake', 'monkey', 'worm', 'microbe', 'redball', 'alien'];
 const ENEMY_CHARS = 'cZpb*vmgsSdfH';
 const SEA_CHARS = 'dfHoTPV';
-const BANNED = { meadow: `*vR~mgsSOKD${SEA_CHARS}`, sky: `cZpbmgsSOKD${SEA_CHARS}`, castle: `cZpb*vR~${SEA_CHARS}`, sea: 'cZpb*vRmgsSOKD', forest: `cZpb*vR~mgsSD${SEA_CHARS}` };
+const SPACE_CHARS = 'WxXBYAQF@';
+const BANNED = {
+  meadow: `*vR~mgsSOKD${SEA_CHARS}${SPACE_CHARS}`,
+  sky: `cZpbmgsSOKD${SEA_CHARS}${SPACE_CHARS}`,
+  castle: `cZpb*vR~${SEA_CHARS}${SPACE_CHARS}`,
+  sea: `cZpb*vRmgsSOKD${SPACE_CHARS}`,
+  forest: `cZpb*vR~mgsSD${SEA_CHARS}${SPACE_CHARS}`,
+  space: 'cZpb*vR~mgsSDdfHPVaenwMU',
+};
 
 function cellsOf(map, chars) {
   const cells = [];
@@ -94,9 +105,9 @@ function firstStandableBelow(map, col, row) {
   return ROWS;
 }
 
-test('the level list is level1 to level17, meadow then sky then castle then sea then forest, with difficulty 1-3 that never goes down within a theme', () => {
-  assert.deepEqual(levels.map((def) => def.id), ['level1', 'level2', 'level3', 'level4', 'level5', 'level6', 'level7', 'level8', 'level9', 'level10', 'level11', 'level12', 'level13', 'level14', 'level15', 'level16', 'level17']);
-  assert.deepEqual(levels.map((def) => def.theme ?? 'meadow'), ['meadow', 'meadow', 'meadow', 'meadow', 'meadow', 'sky', 'sky', 'sky', 'castle', 'castle', 'castle', 'sea', 'sea', 'sea', 'forest', 'forest', 'forest']);
+test('the level list is level1 to level20, meadow then sky then castle then sea then forest then space, with difficulty 1-3 that never goes down within a theme', () => {
+  assert.deepEqual(levels.map((def) => def.id), Array.from({ length: 20 }, (_, i) => `level${i + 1}`));
+  assert.deepEqual(levels.map((def) => def.theme ?? 'meadow'), ['meadow', 'meadow', 'meadow', 'meadow', 'meadow', 'sky', 'sky', 'sky', 'castle', 'castle', 'castle', 'sea', 'sea', 'sea', 'forest', 'forest', 'forest', 'space', 'space', 'space']);
   const last = {};
   for (const def of levels) {
     const theme = def.theme ?? 'meadow';
@@ -104,7 +115,7 @@ test('the level list is level1 to level17, meadow then sky then castle then sea 
     assert.ok(def.difficulty >= (last[theme] ?? 1), `${def.id} is easier than the ${theme} level before it`);
     last[theme] = def.difficulty;
   }
-  assert.deepEqual(levels.map((def) => def.difficulty), [1, 1, 2, 2, 3, 2, 2, 3, 2, 3, 3, 2, 3, 3, 3, 3, 3]);
+  assert.deepEqual(levels.map((def) => def.difficulty), [1, 1, 2, 2, 3, 2, 2, 3, 2, 3, 3, 2, 3, 3, 3, 3, 3, 3, 3, 3]);
 });
 
 test('the house appears only on level 17', () => {
@@ -133,8 +144,9 @@ for (const def of levels) {
   });
 
   if (theme !== 'castle') {
-    const rooms = theme === 'forest' ? 3 : 1;
-    test(`${def.id}: is ${theme === 'forest' ? 'three parts' : 'a single room'}`, () => {
+    const parted = theme === 'forest' || theme === 'space';
+    const rooms = parted ? 3 : 1;
+    test(`${def.id}: is ${parted ? 'three parts' : 'a single room'}`, () => {
       assert.equal(parseLevel(def).rooms.length, rooms);
     });
   }
@@ -609,6 +621,216 @@ for (const def of levels) {
     });
   }
 
+  if (theme === 'space') {
+    const level = parseLevel(def);
+    const walls = wallCols(def.map);
+    const parts = level.rooms.map((room) => ({ first: room.left / TILE, last: room.right / TILE - 1 }));
+    const partOf = (col) => parts.findIndex((p) => col >= p.first && col <= p.last);
+    const byCol = (a, b) => a.col - b.col;
+    const [spawn] = cellsOf(def.map, 'C');
+    const savepoints = cellsOf(def.map, 'K').sort(byCol);
+    const portals = cellsOf(def.map, 'O').sort(byCol);
+    const balls = cellsOf(def.map, 'BY').sort(byCol);
+    const [alien] = cellsOf(def.map, 'A');
+    const [saucer] = cellsOf(def.map, 'Q');
+    const [goal] = cellsOf(def.map, 'G');
+    const ground = (col) => surfaceRow(def.map, col);
+    const open = (col, row) => !standable(def.map[row]?.[col] ?? '#');
+    const chases = (col) => partOf(col) > 0;
+    const starts = [spawn.col, ...savepoints.map((s) => s.col)];
+
+    test(`${def.id}: has three parts of at least 32 columns split by single full-height wall columns`, () => {
+      assert.deepEqual(walls, [parts[0].last + 1, parts[1].last + 1]);
+      for (const p of parts) assert.ok(p.last - p.first + 1 >= 32, `part ${p.first}-${p.last} is ${p.last - p.first + 1} columns wide`);
+    });
+
+    test(`${def.id}: has falling steps only on levels 18 and 19, and 6 to 8 ringed planets only on level 20`, () => {
+      const stairs = def.id === 'level18' || def.id === 'level19';
+      assert.equal(level.steps.length, stairs ? 2 : 0, 'falling steps');
+      if (def.id === 'level20') assert.ok(level.planets.length >= 6 && level.planets.length <= 8, `${level.planets.length} ringed planets`);
+      else assert.equal(level.planets.length, 0, 'ringed planets');
+    });
+
+    test(`${def.id}: has one bubble and one shield crystal in part 1, the shield near the start and the bubble drifting through open air over the ground`, () => {
+      const teals = cellsOf(def.map, 'T');
+      const bubbles = cellsOf(def.map, 'o');
+      assert.equal(teals.length, 1);
+      assert.equal(bubbles.length, 1);
+      const [teal] = teals;
+      const [bubble] = bubbles;
+      assert.deepEqual([partOf(teal.col), partOf(bubble.col)], [0, 0]);
+      assert.ok(teal.col > spawn.col && teal.col - spawn.col <= 12, `shield crystal at column ${teal.col}`);
+      assert.ok(ground(teal.col) > teal.row && ground(teal.col) - teal.row <= 4, 'the shield crystal is out of reach');
+      for (let c = bubble.col - BUBBLE.range; c <= bubble.col + BUBBLE.range; c++) {
+        assert.equal(partOf(c), 0, `the bubble drifts out of part 1 at column ${c}`);
+        for (let r = bubble.row - 1; r <= bubble.row + 1; r++) assert.ok(open(c, r), `the bubble's path hits ${c},${r}`);
+        assert.ok(ground(c) < ROWS && ground(c) - bubble.row <= 4, `no ground within a jump under the bubble at column ${c}`);
+      }
+    });
+
+    test(`${def.id}: the two savepoints stand on flat ground at the portal drop points, with room for the alien to arrive`, () => {
+      assert.deepEqual(savepoints.map((s) => partOf(s.col)), [1, 2]);
+      savepoints.forEach((s, i) => {
+        assert.equal(s.col, parts[i + 1].first + 1, `portal ${i + 1} drops the chicken 1.5 tiles into part ${i + 2}`);
+        assert.equal(def.map[s.row + 1][s.col], '#');
+        assert.equal(solidTop(level, s.col), level.savepoints[i].y, 'the drop height is the savepoint');
+        for (let col = parts[i + 1].first; col <= s.col + 5; col++) {
+          assert.equal(ground(col), s.row + 1, `ground at column ${col} is not level with savepoint ${i + 1}`);
+          for (const row of [s.row - 1, s.row]) assert.ok(open(col, row), `no room for the alien at ${col},${row}`);
+        }
+      });
+    });
+
+    test(`${def.id}: each of the first two parts ends in a dead end with its red ball and portal, the red ball at least 3 columns from the walls`, () => {
+      assert.deepEqual(balls.map((b) => partOf(b.col)), [0, 1]);
+      assert.deepEqual(portals.map((o) => partOf(o.col)), [0, 1]);
+      for (const i of [0, 1]) {
+        const ball = balls[i];
+        const portal = portals[i];
+        const wall = parts[i].last + 1;
+        assert.ok(walls.includes(wall), `part ${i + 1} does not end in a wall`);
+        assert.ok(Math.abs(portal.col - ball.col) <= 8, `portal at column ${portal.col} is ${Math.abs(portal.col - ball.col)} columns from its red ball`);
+        for (const [name, cell] of [['red ball', ball], ['portal', portal]]) {
+          assert.ok(wall - cell.col <= 12, `the ${name} at column ${cell.col} is not in the dead end before the wall at ${wall}`);
+        }
+        assert.ok(ball.col - parts[i].first >= 3 && parts[i].last - ball.col >= 3, `the red ball at column ${ball.col} is too close to a wall`);
+        assert.equal(def.map[portal.row + 1][portal.col], '#', `portal at ${portal.col},${portal.row} does not stand on the ground`);
+        assert.ok(open(portal.col, portal.row - 1), `no room above the portal at ${portal.col},${portal.row}`);
+      }
+    });
+
+    test(`${def.id}: every red ball can be stomped: a ground one stands on solid ground, a floating one hovers in open air one row above a surface`, () => {
+      for (const { ch, col, row } of balls) {
+        const where = `'${ch}' at ${col},${row}`;
+        if (ch === 'B') {
+          assert.equal(def.map[row + 1][col], '#', `${where} does not stand on solid ground`);
+          continue;
+        }
+        assert.ok(standable(def.map[row + 1][col]), `${where} does not hover one row above a surface`);
+        for (let c = col - 1; c <= col + 1; c++) {
+          for (let r = row - 2; r <= row; r++) assert.ok(open(c, r), `${where}: its air is blocked at ${c},${r}`);
+        }
+      }
+    });
+
+    test(`${def.id}: the alien sleeps on the ground in part 2 on the way from savepoint 1 to portal 2, beyond its wake range from the savepoint`, () => {
+      assert.ok(alien, 'no alien');
+      assert.equal(partOf(alien.col), 1);
+      assert.equal(def.map[alien.row + 1][alien.col], '#', 'the alien does not stand on solid ground');
+      assert.ok(open(alien.col, alien.row - 1), 'no room above the alien');
+      assert.ok(savepoints[0].col < alien.col && alien.col < portals[1].col, `alien at column ${alien.col}`);
+      assert.ok(alien.col - savepoints[0].col > ALIEN.wakeRange, 'a restart at savepoint 1 would wake the alien');
+    });
+
+    test(`${def.id}: the saucer stands in part 3 at least ${SQUAD.releaseTiles + 2} tiles after savepoint 2, with the rocket beside it in a flat open arena`, () => {
+      const save = savepoints[1];
+      assert.equal(partOf(saucer.col), 2, `saucer at column ${saucer.col}`);
+      assert.ok(saucer.col - save.col >= SQUAD.releaseTiles + 2, `the saucer is ${saucer.col - save.col} tiles after savepoint 2`);
+      assert.ok(goal.col > saucer.col && goal.col - saucer.col <= 8, `rocket at column ${goal.col}, saucer at ${saucer.col}`);
+      for (let col = saucer.col - 3; col <= goal.col + 1; col++) {
+        assert.equal(partOf(col), 2, `the arena leaves part 3 at column ${col}`);
+        assert.equal(ground(col), saucer.row + 1, `ground at column ${col} is not level with the saucer`);
+        for (let row = saucer.row - 3; row <= saucer.row; row++) assert.ok(open(col, row), `the arena is blocked at ${col},${row}`);
+      }
+    });
+
+    test(`${def.id}: every microbe patrols flat ground walled in on both sides by blocks at least 2 tiles tall`, () => {
+      for (const { ch, col, row } of cellsOf(def.map, 'xX')) {
+        const walkable = (c) => def.map[row + 1][c] === '#' && open(c, row) && open(c, row - 1);
+        const tall = (c) => def.map[row][c] === '#' && def.map[row - 1][c] === '#';
+        let left = col;
+        let right = col;
+        while (walkable(left - 1)) left--;
+        while (walkable(right + 1)) right++;
+        assert.ok(tall(left - 1), `'${ch}' at ${col},${row}: its stretch ${left}-${right} has no 2-tile wall on the left`);
+        assert.ok(tall(right + 1), `'${ch}' at ${col},${row}: its stretch ${left}-${right} has no 2-tile wall on the right`);
+      }
+    });
+
+    test(`${def.id}: no worm, microbe, red ball or alien starts within 5 columns of the chicken start or a savepoint`, () => {
+      for (const { ch, col } of cellsOf(def.map, 'WxXBYA')) {
+        for (const at of starts) assert.ok(Math.abs(col - at) > 5, `'${ch}' at column ${col}, start at ${at}`);
+      }
+    });
+
+    test(`${def.id}: no worm or microbe can patrol onto the chicken start or a savepoint`, () => {
+      for (const { ch, col, row } of cellsOf(def.map, 'WxX')) {
+        const walkable = (c) => standable(def.map[row + 1][c] ?? '.') && def.map[row][c] !== '#' && (ch !== 'X' || def.map[row - 1][c] !== '#');
+        let left = col;
+        let right = col;
+        while (left > 0 && walkable(left - 1)) left--;
+        while (right < cols - 1 && walkable(right + 1)) right++;
+        for (const at of starts) assert.ok(at < left - 1 || at > right + 1, `'${ch}' at column ${col} patrols ${left}-${right}, onto the start at ${at}`);
+      }
+    });
+
+    test(`${def.id}: pits lie inside a part; where the alien chases they are at most 2 columns wide, floors change by at most 2 tiles and every slab is at most 2 tiles above a surface`, () => {
+      for (const gap of gapsOf(def.map)) {
+        const where = `pit ${gap.start}-${gap.end}`;
+        const part = partOf(gap.start);
+        assert.ok(partOf(gap.start - 1) === part && partOf(gap.end + 1) === part, `${where} touches a wall or the level edge`);
+        if (!chases(gap.start)) continue;
+        assert.ok(gap.end - gap.start + 1 <= 2, `${where} is ${gap.end - gap.start + 1} columns wide`);
+        assert.ok(Math.abs(ground(gap.start - 1) - ground(gap.end + 1)) <= 1, `the floors across ${where} differ by more than 1 tile`);
+      }
+      for (let col = 1; col < cols; col++) {
+        if (!chases(col) || !chases(col - 1)) continue;
+        const a = ground(col - 1);
+        const b = ground(col);
+        if (a === ROWS || b === ROWS) continue;
+        assert.ok(Math.abs(a - b) <= 2, `step of ${Math.abs(a - b)} tiles between columns ${col - 1} and ${col}`);
+      }
+      for (const run of runsOf(def.map, '=')) {
+        if (!chases(run.start)) continue;
+        let reachable = false;
+        for (let col = run.start - 1; col <= run.end + 1; col++) {
+          for (let row = run.row + 1; row <= run.row + 2; row++) if (standable(def.map[row]?.[col] ?? '.')) reachable = true;
+        }
+        assert.ok(reachable, `slab at row ${run.row}, columns ${run.start}-${run.end}`);
+      }
+    });
+
+    if (def.id === 'level20') {
+      test(`${def.id}: every ringed planet is a low swinger resting 1 tile over the ground or a high swinger 4 tiles up, and both kinds hang`, () => {
+        const heights = level.planets.map((planet) => ground(planet.col) - Math.floor(planet.restY / TILE));
+        heights.forEach((height, i) => assert.ok(height === 1 || height === 4, `the planet at column ${level.planets[i].col} rests ${height} tiles up`));
+        assert.ok(heights.includes(1) && heights.includes(4), `heights ${heights}`);
+      });
+
+      test(`${def.id}: every ringed planet swings clear of walls and blocks`, () => {
+        for (const planet of level.planets) {
+          const length = planet.restY;
+          const reach = length * Math.sin(PLANET.swingAngle) + PLANET.radius;
+          const top = length * Math.cos(PLANET.swingAngle) - PLANET.radius;
+          const bottom = length + PLANET.radius;
+          for (let row = Math.floor(top / TILE); row <= Math.floor((bottom - 0.001) / TILE); row++) {
+            for (let col = 0; col < cols; col++) {
+              if (def.map[row][col] !== '#') continue;
+              const gap = col * TILE >= planet.x ? col * TILE - planet.x : planet.x - (col + 1) * TILE;
+              assert.ok(gap >= reach, `the planet at column ${planet.col} swings into the block at ${col},${row} (${gap.toFixed(1)} < ${reach.toFixed(1)} px)`);
+            }
+          }
+        }
+      });
+
+      test(`${def.id}: no ringed planet lowers while the chicken stands at the start or at savepoint 1`, () => {
+        for (const planet of level.planets) {
+          for (const at of [level.spawn, level.savepoints[0]]) {
+            assert.ok(Math.abs(at.x - planet.x) > PLANET.triggerTiles * TILE, `the planet at column ${planet.col} lowers for x ${at.x}`);
+          }
+        }
+      });
+    }
+
+    test(`${def.id}: has three or four signs, each on the ground inside a part`, () => {
+      assert.ok(def.signs.length >= 3 && def.signs.length <= 4, `${def.signs.length} signs`);
+      for (const sign of def.signs) {
+        assert.ok(partOf(sign.col) >= 0, `sign at column ${sign.col} is in a wall`);
+        assert.ok(ground(sign.col) < ROWS, `sign at column ${sign.col} stands over a pit`);
+      }
+    });
+  }
+
   test(`${def.id}: every platform run can be reached from a surface at most 3 tiles below`, () => {
     for (const run of runsOf(def.map, '=')) {
       let reachable = false;
@@ -670,7 +892,7 @@ for (const def of levels) {
   });
 
   test(`${def.id}: the chicken, walkers, spider, checkpoint and goal stand on a fixed surface, and every sign has ground under it`, () => {
-    for (const { ch, col, row } of cellsOf(def.map, 'CcZ*GmsSKHP')) {
+    for (const { ch, col, row } of cellsOf(def.map, 'CcZ*GmsSKHPWxXBAQ')) {
       assert.ok(row + 1 < ROWS && standable(def.map[row + 1][col]), `'${ch}' at ${col},${row} is floating`);
     }
     for (const sign of def.signs) assert.ok((theme === 'castle' ? floorRow : surfaceRow)(def.map, sign.col) < ROWS, `sign at column ${sign.col} stands over a gap`);

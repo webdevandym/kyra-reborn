@@ -155,6 +155,33 @@
         "house": "Na końcu stoi domek —\nkto w nim mieszka?",
         "grandma": "Babcia ma 4 życia —\nuważaj na jej patyki!"
       }
+    },
+    "level18": {
+      "name": "Księżycowe schodki",
+      "signs": {
+        "stars": "Kosmos! Wszędzie gwiazdy —\nskacz na robaki i mikroby!",
+        "steps": "Schodki spadają —\nbądź szybka!",
+        "bubble": "Bańka trzyma długo —\nskacz i fruwaj w niej!",
+        "rocket": "Pokonaj wszystkich kosmitów,\nby otworzyć rakietę!"
+      }
+    },
+    "level19": {
+      "name": "Dolina kraterów",
+      "signs": {
+        "steps": "Tylko trzeci schodek\nnie spada — szybko!",
+        "redball": "Pokonaj czerwoną kulę,\nby otworzyć portal!",
+        "alien": "Tu śpi kosmita.\nMa 5 żyć!",
+        "squad": "Kosmici czekają w spodku —\npo jednym!"
+      }
+    },
+    "level20": {
+      "name": "Planety z pierścieniami",
+      "signs": {
+        "planets": "Planety na sznurkach!\nPrzeskakuj nad niskimi",
+        "high": "Pod wysokimi planetami\nprzebiegnij — nie skacz!",
+        "last": "Ostatni poziom —\nnajtrudniejszy!",
+        "rocket": "Pokonaj kosmitów\ni odleć rakietą!"
+      }
     }
   }
 }

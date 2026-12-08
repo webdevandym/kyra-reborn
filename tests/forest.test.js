@@ -603,7 +603,8 @@ test('level16 can be finished in a scripted run', () => {
 test('level17 can be finished in a scripted run including the grandmother', () => {
   const def = levels.find((d) => d.id === 'level17');
   const { game, events } = finishForestLevel(def);
-  assert.equal(game.state, 'victory');
+  const last = levels.indexOf(def) === levels.length - 1;
+  assert.equal(game.state, last ? 'victory' : 'levelComplete');
   assert.equal(ofType(events, 'savepoint').length, 1);
   assert.deepEqual(game.checkpoint, { x: game.level.checkpoint.x, y: game.level.checkpoint.y });
   assert.equal(ofType(events, 'warp').length, 2);

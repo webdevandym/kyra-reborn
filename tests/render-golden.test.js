@@ -482,12 +482,13 @@ const SPRITE_STATES = {
   },
 };
 
-const THEME_FACTORIES = { meadow: createMeadowTheme, sky: createSkyTheme, castle: createCastleTheme, sea: createSeaTheme };
+const THEME_FACTORIES = { meadow: createMeadowTheme, sky: createSkyTheme, castle: createCastleTheme, sea: createSeaTheme, space: createSpaceTheme };
 const GOAL_STATES = {
   meadow: { 'goal': [false, false] },
   sky: { 'moon asleep': [false, false], 'moon awake': [true, false] },
   castle: { 'princess asleep': [false, false], 'princess awake': [true, false] },
   sea: { 'caged': [false, true], 'free': [false, false], 'won': [true, false] },
+  space: { 'rocket locked': [false, true], 'rocket open': [false, false] },
 };
 
 const parsedLevels = levels.map(parseLevel);
