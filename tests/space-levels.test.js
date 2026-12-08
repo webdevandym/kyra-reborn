@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { TILE, STEP, ALIEN, SQUAD, BUBBLE } from '../src/config.js';
+import { TILE, STEP, ALIEN, SQUAD, BUBBLE, REDBALL } from '../src/config.js';
 import { parseLevel, solidTop, roomIndex, tileAt } from '../src/core/level.js';
 import { createGame } from '../src/core/game.js';
 import levels from '../src/levels/index.js';
@@ -288,3 +288,35 @@ function ledgeCol(level, col) {
   while (c > 0 && tileAt(level, c, level.rows - 1) === 'empty') c--;
   return c;
 }
+
+test('a full jump from beside red ball 1 inside the space bubble lands the stomp before the ball can fire, with 0.25 s to spare', () => {
+  for (const def of levels.filter((d) => d.theme === 'space')) {
+    const run = startLevel(def);
+    const { world, level } = run.game;
+    const p = world.player;
+    const ball = world.enemies.find((e) => e.kind === 'redball' && roomIndex(level, e.x) === 0);
+    standAt(p, ball.x - ball.w / 2 - p.w / 2 - 2, solidTop(level, Math.floor(ball.x / TILE)));
+    Object.assign(p, { bubble: true, bubbleTime: BUBBLE.spaceTime, invuln: 99 });
+    const wait = tickUntil(run, () => ball.winding, `${def.id}: red ball 1 winds up at a chicken beside it`);
+    assert.deepEqual(ofType(wait, 'meteor'), [], `${def.id}: no meteor while the chicken waits beside the ball`);
+
+    const meteors = [];
+    let overheadAt = null;
+    let stomp = null;
+    for (let i = 0; i < Math.round(3 / STEP) && !stomp; i++) {
+      const dx = ball.x - p.x;
+      const events = tickRun(run, { left: dx < -2, right: dx > 2, jumpHeld: true, jumpPressed: i === 0 });
+      if (i === 0) assert.equal(ofType(events, 'jump').length, 1, `${def.id}: the chicken jumps at once`);
+      if (overheadAt === null && ball.overheadFor > 0) overheadAt = i;
+      meteors.push(...ofType(events, 'meteor'));
+      stomp = events.find((ev) => ev.type === 'stomp' && ev.kind === 'redball');
+      if (stomp) {
+        assert.equal(p.bubble, true, `${def.id}: still in the bubble at the stomp`);
+        const overhead = (i - overheadAt + 1) * STEP;
+        assert.ok(overhead + 0.25 <= REDBALL.overheadDelay + REDBALL.windup, `${def.id}: ${overhead.toFixed(3)} s overhead before the stomp leaves less than 0.25 s before the ball can fire`);
+      }
+    }
+    assert.deepEqual(meteors, [], `${def.id}: red ball 1 fired before the stomp`);
+    assert.equal(stomp?.result, 'defeated', `${def.id}: the stomp lands`);
+  }
+});

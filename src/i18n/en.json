@@ -177,7 +177,7 @@
     "level20": {
       "name": "Ringed Planets",
       "signs": {
-        "planets": "Planets on strings!\nJump over the low ones",
+        "planets": "Planets on strings!\nJump over the low ones!",
         "high": "Run under the high planets —\ndon't jump!",
         "last": "The last level —\nthe hardest of all!",
         "rocket": "Beat all the aliens,\nthen fly away!"

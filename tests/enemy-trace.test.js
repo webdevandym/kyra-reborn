@@ -493,24 +493,24 @@ function redBallScenario(fly) {
   const e = createEnemy({ kind: 'redball', x: colX(15), y: FLOOR - 4 * TILE, ...(fly && { fly: true }) });
   const centreY = fly ? e.homeY : e.y - e.h / 2;
   const chicken = (step) => {
-    const x = within(step, 401, 1000) ? e.x : e.x + 3 * TILE;
-    const y = centreY + (within(step, 701, 1000) ? -3 : 3) * TILE + PLAYER.h / 2;
+    const x = within(step, 401, 1300) ? e.x : e.x + 3 * TILE;
+    const y = centreY + (within(step, 701, 1300) ? -3 : 3) * TILE + PLAYER.h / 2;
     return chickenAt(x, y, { facing: 1, onGround: false });
   };
   return {
     level,
     e,
-    steps: 1200,
+    steps: 1500,
     chicken,
-    stomps: { 1100: 'defeated' },
+    stomps: { 1400: 'defeated' },
     check(result) {
-      const before = shotsOf(result, 'meteor').filter((t) => t.step < 1100);
+      const before = shotsOf(result, 'meteor').filter((t) => t.step < 1400);
       assert.ok(before.length >= 6, `meteors before the stomp: ${before.length}`);
       assert.equal(REDBALL.lives, 1);
       assert.ok(before.some((t) => t.shot.vx === 0 && t.shot.vy > 0 && within(t.step, 401, 700)), 'straight down at a chicken below');
-      assert.ok(before.some((t) => t.shot.vx === 0 && t.shot.vy < 0 && within(t.step, 701, 1000)), 'straight up at a chicken overhead');
-      assert.ok(result.ticks.some((t) => within(t.step, 701, 1000) && t.e.overheadFor >= REDBALL.overheadDelay), 'a chicken overhead for longer than the delay');
-      assert.equal(tickAt(result, 1100).alive, false);
+      assert.ok(before.some((t) => t.shot.vx === 0 && t.shot.vy < 0 && within(t.step, 701, 1300)), 'straight up at a chicken overhead');
+      assert.ok(result.ticks.some((t) => within(t.step, 701, 1300) && t.e.overheadFor >= REDBALL.overheadDelay), 'a chicken overhead for longer than the delay');
+      assert.equal(tickAt(result, 1400).alive, false);
       const ys = result.ticks.map((t) => t.e.y);
       assert.equal(Math.max(...ys) - Math.min(...ys) > 5, fly, 'only the floating one bobs');
     },

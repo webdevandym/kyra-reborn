@@ -71,7 +71,7 @@ On wide phones the game fills the whole landscape screen, edge to edge (the HUD 
 - On level 20 ringed planets lower themselves on strings and swing: jump over the low ones and run under the high ones. Touching a planet costs a life (or the shield), and they cannot be stomped.
 - An alien sleeps in a small saucer in the second part. When you come near, it wakes and chases you for the rest of the level, even through the portal into the third part. It is slower than Kyra, jumps, and shoots green plasma balls in eight directions. Jump on it five times to beat it. If you lose a life while it is awake, it comes back next to you a moment later.
 - Two squad aliens wait in a big saucer at the end of the third part. Once the alien is beaten, they come out one at a time when you come near. Each has five lives and fires laser bolts in eight directions. Beaten ones stay beaten if you lose a life.
-- The rocket opens when the alien and both squad aliens are beaten. Touch it to climb in and fly off to the next level.
+- The rocket opens when the alien and both squad aliens are beaten. Touch it to climb in and fly off.
 - The level-complete and victory cards show how long the level took (only time spent playing counts).
 
 ## Develop

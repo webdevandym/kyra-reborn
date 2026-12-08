@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { ROWS, MOVER, LIFT, TILE, BAT, GHOST, SPIDER, SHARK, DOLPHIN, FISH, BUBBLE, GOAL, ALIEN, SQUAD, PLANET } from '../src/config.js';
+import { ROWS, MOVER, LIFT, TILE, BAT, GHOST, SPIDER, SHARK, DOLPHIN, FISH, BUBBLE, GOAL, ALIEN, SQUAD, PLANET, REDBALL, PLAYER } from '../src/config.js';
 import { HOUSE_SIZE } from '../src/render/forest-sprites.js';
 import { parseLevel, roomAt, solidTop, ROOM_KINDS } from '../src/core/level.js';
 import levels from '../src/levels/index.js';
@@ -40,6 +40,7 @@ const ENEMY_KINDS = ['carrot', 'zombie', 'propeller', 'bee', 'star', 'bat', 'rat
 const ENEMY_CHARS = 'cZpb*vmgsSdfH';
 const SEA_CHARS = 'dfHoTPV';
 const SPACE_CHARS = 'WxXBYAQF@';
+const TAKEOFF_TILES = 3.5;
 const BANNED = {
   meadow: `*vR~mgsSOKD${SEA_CHARS}${SPACE_CHARS}`,
   sky: `cZpbmgsSOKD${SEA_CHARS}${SPACE_CHARS}`,
@@ -668,6 +669,20 @@ for (const def of levels) {
       }
     });
 
+    test(`${def.id}: the bubble drifts over open flat ground, out of red ball 1's firing range even for a chicken touching it`, () => {
+      const [bubble] = level.bubbles;
+      const ball = level.enemies.find((e) => e.kind === 'redball' && partOf(Math.floor(e.x / TILE)) === 0);
+      const drift = BUBBLE.range * TILE + BUBBLE.size / 2;
+      const nearest = ball.x > bubble.x ? bubble.x + drift + PLAYER.w / 2 : bubble.x - drift - PLAYER.w / 2;
+      assert.ok(Math.abs(ball.x - nearest) > REDBALL.maxRange * TILE, `a chicken touching the bubble is ${(Math.abs(ball.x - nearest) / TILE).toFixed(2)} tiles from red ball 1`);
+      const row = Math.floor(bubble.y / TILE);
+      const floor = ground(Math.floor(bubble.x / TILE));
+      for (let c = Math.floor((bubble.x - drift) / TILE); c <= Math.floor((bubble.x + drift) / TILE); c++) {
+        assert.equal(ground(c), floor, `the floor under the bubble is not flat at column ${c}`);
+        for (let r = row; r < floor; r++) assert.ok(open(c, r), `something stands under the bubble at ${c},${r}`);
+      }
+    });
+
     test(`${def.id}: the two savepoints stand on flat ground at the portal drop points, with room for the alien to arrive`, () => {
       assert.deepEqual(savepoints.map((s) => partOf(s.col)), [1, 2]);
       savepoints.forEach((s, i) => {
@@ -809,6 +824,23 @@ for (const def of levels) {
               const gap = col * TILE >= planet.x ? col * TILE - planet.x : planet.x - (col + 1) * TILE;
               assert.ok(gap >= reach, `the planet at column ${planet.col} swings into the block at ${col},${row} (${gap.toFixed(1)} < ${reach.toFixed(1)} px)`);
             }
+          }
+        }
+      });
+
+      test(`${def.id}: no forced jump takes off under a high planet: the ${TAKEOFF_TILES} tiles before every rise in the floor, wall to jump or pit stay out of its swing`, () => {
+        const high = level.planets.filter((planet) => ground(planet.col) - Math.floor(planet.restY / TILE) === 4);
+        assert.ok(high.length > 0, 'no high planets');
+        for (let col = 1; col < cols; col++) {
+          if (walls.includes(col) || walls.includes(col - 1)) continue;
+          const rise = ground(col) < ground(col - 1);
+          const pit = ground(col) === ROWS && ground(col - 1) < ROWS;
+          if (!rise && !pit) continue;
+          const edge = col * TILE;
+          for (const planet of high) {
+            const reach = planet.restY * Math.sin(PLANET.swingAngle) + PLANET.radius;
+            const clear = edge <= planet.x - reach || edge - TAKEOFF_TILES * TILE >= planet.x + reach;
+            assert.ok(clear, `the jump at column ${col} takes off under the high planet at column ${planet.col}`);
           }
         }
       });
