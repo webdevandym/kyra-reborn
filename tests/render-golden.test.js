@@ -16,6 +16,7 @@ import { createSkyTheme } from '../src/render/sky.js';
 import { createCastleTheme } from '../src/render/castle.js';
 import { createSeaTheme } from '../src/render/sea.js';
 import { createForestTheme } from '../src/render/forest.js';
+import { createSpaceTheme } from '../src/render/space.js';
 import {
   drawStar,
   drawChicken,
@@ -50,7 +51,7 @@ import { drawRabbit, drawDeer, drawSnake, drawMonkey, drawGrandma, drawHouse, dr
 import { drawWorm, drawMicrobe, drawRedBall, drawAlien, drawSquad, drawMeteor, drawPlasma, drawLaser, drawStep, drawPlanet, drawSaucer, drawRocket } from '../src/render/space-sprites.js';
 import { LANGS, loadLang } from '../src/i18n/index.js';
 import { recordingContext } from './helpers.js';
-import { mapFromBottom } from './helpers.js';
+import { mapFromBottom, spaceDef } from './helpers.js';
 
 const GOLDEN_URL = new URL('./golden/render.json', import.meta.url);
 const UPDATE = process.env.UPDATE_GOLDEN === '1';
@@ -605,6 +606,67 @@ for (const [themeName, createTheme] of Object.entries(THEME_FACTORIES)) {
       },
     });
   }
+}
+
+const SPACE_PLANETS = { 3: { 6: '@' }, 7: { 30: '@' } };
+const spaceTestDef = () => spaceDef({ marks: SPACE_PLANETS });
+const spaceLevel = parseLevel(spaceTestDef());
+const SPACE_SLAB_START = 20;
+const SPACE_CAMS = [['camX 0', 0], ['camX not a tile multiple', 5 * TILE + 13], ['camX with a slab starting left of the first column', (SPACE_SLAB_START + 2) * TILE + 13]];
+const SPACE_GOAL_CAM = 88 * TILE;
+
+for (const [camLabel, camX] of SPACE_CAMS) {
+  CASES.push({ name: `theme space inline drawBackdrop ${camLabel}`, draw: (ctx) => createSpaceTheme(ctx).drawBackdrop(spaceLevel, camX, BOIL_TIME) });
+  CASES.push({ name: `theme space inline drawTiles ${camLabel}`, draw: (ctx) => createSpaceTheme(ctx).drawTiles(spaceLevel, camX) });
+}
+
+for (const [goalLabel, locked, launch] of [['locked', true], ['free', false], ['launching', false, 0.8]]) {
+  CASES.push({
+    name: `theme space inline drawGoal ${goalLabel}`,
+    draw: (ctx) => {
+      ctx.translate(-SPACE_GOAL_CAM, 0);
+      createSpaceTheme(ctx).drawGoal({ ...spaceLevel.goal, launch }, BOIL_TIME, false, locked);
+    },
+  });
+}
+
+const SPACE_SCENES = [
+  [0, (world) => {
+    Object.assign(world.planets[0], { state: 'lowering', rope: 90, by: 90 });
+    Object.assign(world.player, { x: 300, shield: true });
+  }],
+  [10 * TILE, (world) => {
+    world.steps[0].state = 'wobble';
+    Object.assign(world.steps[1], { state: 'falling', y: world.steps[1].y + 80 });
+    Object.assign(world.planets[0], { state: 'swinging', bx: world.planets[0].x + 40, by: world.planets[0].length - 10 });
+  }],
+  [28 * TILE, (world) => {
+    Object.assign(world.planets[1], { state: 'swinging', bx: world.planets[1].x - 60, by: world.planets[1].length - 40 });
+    world.savepoints[0].reached = true;
+    world.portals[0].open = true;
+    world.portals[0].openedAt = -1;
+    Object.assign(world.player, { x: 28 * TILE + 300, bubble: true, bubbleTime: 2 });
+  }],
+  [SPACE_GOAL_CAM, (world) => {
+    world.goal.locked = false;
+    world.goal.launch = 0.7;
+    world.player.inRocket = true;
+    world.saucer.waiting = 1;
+  }],
+];
+
+for (const [camX, prepare] of SPACE_SCENES) {
+  CASES.push({
+    name: `scene space inline camX ${camX}`,
+    draw: (ctx) => {
+      const game = createGame([spaceTestDef()]);
+      game.state = 'playing';
+      prepare(game.world);
+      const camera = createCamera();
+      camera.x = camX;
+      createScene(ctx).render({ game, camera, particles: createParticles(), time: BOIL_TIME, lang: 'en', muted: false });
+    },
+  });
 }
 
 const DRAWS_NOTHING = new Set(['sprite drawPortal closed draws nothing']);

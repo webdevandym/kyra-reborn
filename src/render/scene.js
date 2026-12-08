@@ -1,4 +1,4 @@
-import { TILE, VIEW_W, VIEW_H, COLORS, RULES, CRYSTAL, PORTAL } from '../config.js';
+import { TILE, VIEW_W, VIEW_H, COLORS, RULES, CRYSTAL, PORTAL, PLANET } from '../config.js';
 import { bodyRect, centeredRect } from '../core/rect.js';
 import { rainPhase, rainRect } from '../core/hazards.js';
 import { projectileRect } from '../core/world.js';
@@ -9,6 +9,7 @@ import { createSkyTheme } from './sky.js';
 import { createCastleTheme } from './castle.js';
 import { createSeaTheme } from './sea.js';
 import { createForestTheme } from './forest.js';
+import { createSpaceTheme } from './space.js';
 import { drawStarEnemy, drawBat, drawRainCloud, drawMovingCloud } from './sky-sprites.js';
 import { drawRat, drawGhost, drawSkeleton, drawSpider, drawFireball, drawBone, drawPortal, drawCheckpoint, drawShield, drawDoor } from './castle-sprites.js';
 import {
@@ -36,7 +37,7 @@ import {
   drawMutedIcon,
 } from './sprites.js';
 import { HOUSE_SIZE, drawRabbit, drawDeer, drawSnake, drawMonkey, drawGrandma, drawHouse, drawCone, drawStick, drawBall, drawForestPortal } from './forest-sprites.js';
-import { drawWorm, drawMicrobe, drawRedBall, drawAlien, drawSquad, drawMeteor, drawPlasma, drawLaser } from './space-sprites.js';
+import { drawWorm, drawMicrobe, drawRedBall, drawAlien, drawSquad, drawMeteor, drawPlasma, drawLaser, drawStep, drawPlanet, drawSaucer } from './space-sprites.js';
 
 const ENEMY_DRAWERS = {
   carrot: drawCarrot,
@@ -77,13 +78,15 @@ const PROJECTILE_DRAWERS = {
 };
 
 const NO_HUD_INSET = { left: 0, right: 0, corner: 0 };
+const DEFAULT_GRID = { minor: COLORS.gridMinor, major: COLORS.gridMajor };
+const SAUCER_BOX = { w: 192, h: 90 };
 
 export function createScene(ctx) {
-  const themes = { meadow: createMeadowTheme(ctx), sky: createSkyTheme(ctx), castle: createCastleTheme(ctx), sea: createSeaTheme(ctx), forest: createForestTheme(ctx) };
+  const themes = { meadow: createMeadowTheme(ctx), sky: createSkyTheme(ctx), castle: createCastleTheme(ctx), sea: createSeaTheme(ctx), forest: createForestTheme(ctx), space: createSpaceTheme(ctx) };
 
-  function drawGrid(camX) {
+  function drawGrid(camX, grid) {
     ctx.lineWidth = 1;
-    for (const [spacing, color] of [[TILE / 3, COLORS.gridMinor], [TILE, COLORS.gridMajor]]) {
+    for (const [spacing, color] of [[TILE / 3, grid.minor], [TILE, grid.major]]) {
       ctx.strokeStyle = color;
       ctx.beginPath();
       for (let x = -(camX % spacing); x < VIEW_W; x += spacing) {
@@ -143,6 +146,9 @@ export function createScene(ctx) {
     world.crystals.forEach((c) => box(centeredRect(c.x, c.y, CRYSTAL.size, CRYSTAL.size)));
     box(bodyRect(world.goal));
     world.movers.forEach((m) => ctx.strokeRect(m.x, m.y, m.w, 6));
+    world.steps.forEach((s) => s.state !== 'gone' && ctx.strokeRect(s.x, s.y, s.w, 6));
+    world.planets.forEach((planet) => planet.state !== 'up' && box(centeredRect(planet.bx, planet.by, 2 * PLANET.radius, 2 * PLANET.radius)));
+    if (world.saucer) box(bodyRect({ ...world.saucer, ...SAUCER_BOX }));
     world.rain.forEach((cloud) => {
       const wet = rainRect(cloud, world.time);
       if (wet) box(wet);
@@ -170,7 +176,8 @@ export function createScene(ctx) {
 
     ctx.fillStyle = theme.paperAt?.(level, camX) ?? theme.paper;
     ctx.fillRect(0, 0, VIEW_W, VIEW_H);
-    drawGrid(Math.round(camX));
+    theme.drawWash?.();
+    drawGrid(Math.round(camX), theme.grid ?? DEFAULT_GRID);
     theme.drawBackdrop(level, camX, time);
 
     ctx.save();
@@ -178,6 +185,13 @@ export function createScene(ctx) {
     drawFinishLine(world.goal);
     theme.drawTiles(level, camX);
     if (level.checkpoint) drawCheckpoint(ctx, level.checkpoint, world.checkpointReached, time);
+    world.savepoints.forEach((s) => drawCheckpoint(ctx, s, s.reached, time));
+    world.steps.forEach((s, i) => {
+      if (s.state !== 'gone') drawStep(ctx, s, time, 1561 + i * 7);
+    });
+    world.planets.forEach((planet, i) => {
+      if (planet.state !== 'up') drawPlanet(ctx, planet, time, 1581 + i * 11);
+    });
     world.doors.forEach((d, i) => drawDoor(ctx, d, time, 731 + i * 11));
     if (world.portal?.open) drawPortal(ctx, world.portal, (world.time - world.portal.openedAt) / PORTAL.grow, time);
     world.portals.forEach((g, i) => {
@@ -188,6 +202,7 @@ export function createScene(ctx) {
     level.signs.forEach((sign, i) => drawSign(ctx, sign, tSign(sign.textKey, lang, touch), 61 + i * 7));
     world.crystals.forEach((c, i) => drawRedCrystal(ctx, c, time, 41 + i));
     theme.drawGoal(world.goal, time, world.player.won, world.goal.locked);
+    if (world.saucer) drawSaucer(ctx, world.saucer, time);
     world.pearls.forEach((pearl, i) => drawPearl(ctx, pearl, time, 961 + i * 17));
     world.teals.forEach((t, i) => drawTealCrystal(ctx, t, time, 941 + i * 5));
     world.bubbles.forEach((b, i) => drawBubble(ctx, b, time, 901 + i * 9));
@@ -201,7 +216,7 @@ export function createScene(ctx) {
     world.projectiles.forEach((f, i) => PROJECTILE_DRAWERS[f.kind](ctx, f, time, 581 + i * 7));
 
     const p = world.player;
-    if (!p.dead) {
+    if (!p.dead && !p.inRocket) {
       const blink = game.state === 'playing' && p.invuln > 0 && Math.floor(time * 10) % 2 === 0;
       ctx.globalAlpha = blink ? 0.35 : 1;
       drawChicken(ctx, { ...p, celebrate: p.won }, time);

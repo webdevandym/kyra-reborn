@@ -255,4 +255,12 @@ export const COLORS = {
   squadVisor: 'rgba(255, 255, 255, 0.28)',
   slab: '#BDB4D6',
   rocketHatch: '#E3E8F2',
+  spaceWash: '#EDE8FB',
+  spaceWashTop: '#C9BEEE',
+  spaceGridMinor: '#D9D2F2',
+  spaceGridMajor: '#C6BCEA',
+  spaceStar: '#FFE58A',
+  moonRock: '#D5CFE6',
+  planetMint: '#9FD3C7',
+  planetMintShade: '#7BBFB0',
 };

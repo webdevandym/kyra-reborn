@@ -13,7 +13,7 @@ import { createMeadowTheme } from '../src/render/meadow.js';
 import { createParticles } from '../src/render/particles.js';
 import { drawChicken, drawCarrot, drawPropellerCarrot, drawZombie, drawBee, drawRedCrystal, drawGreenCrystal, drawSign, drawHeart } from '../src/render/sprites.js';
 import { LANGS, loadLang } from '../src/i18n/index.js';
-import { mapFromBottom, castleMap, recordingContext } from './helpers.js';
+import { mapFromBottom, castleMap, recordingContext, spaceDef } from './helpers.js';
 import { createSkyTheme } from '../src/render/sky.js';
 import { drawStarEnemy, drawBat, drawRainCloud, drawMovingCloud, drawMoon } from '../src/render/sky-sprites.js';
 import { createCastleTheme } from '../src/render/castle.js';
@@ -24,6 +24,8 @@ import { drawDolphin, drawFish, drawShark, drawShell, drawBubble, drawPlayerBubb
 import { ROOM_KINDS } from '../src/core/level.js';
 import { createForestTheme } from '../src/render/forest.js';
 import { drawRabbit, drawDeer, drawSnake, drawMonkey, drawGrandma, drawHouse, drawCone, drawStick, drawBall, drawForestPortal, drawCage } from '../src/render/forest-sprites.js';
+import { setBoilTime, inkEllipse, inkLine } from '../src/render/ink.js';
+import { createSpaceTheme } from '../src/render/space.js';
 import { drawWorm, drawMicrobe, drawRedBall, drawAlien, drawSquad, drawMeteor, drawPlasma, drawLaser, drawStep, drawPlanet, drawSaucer, drawRocket } from '../src/render/space-sprites.js';
 
 before(async () => {
@@ -612,4 +614,228 @@ test('the scene draws every space enemy and shot through its drawer table', () =
   for (const { label, color, ...extra } of SPACE_SCENE_KINDS) {
     assert.ok(fillsOf(color, extra) > fillsOf(color), `the scene paints ${label} in its own colour`);
   }
+});
+
+const SPACE_PLANETS = { 3: { 6: '@' }, 7: { 30: '@' } };
+const spaceLevel = parseLevel(spaceDef({ marks: SPACE_PLANETS }));
+const fillsOf = (log, color) => log.filter((line) => line === `=fillStyle:${color}`).length;
+
+function renderSpace(mutate = () => {}, { debug = false, camX = 0 } = {}) {
+  const { ctx, log } = recordingContext();
+  const game = createGame([spaceDef({ marks: SPACE_PLANETS })]);
+  game.state = 'playing';
+  game.world.planets.forEach((planet) => Object.assign(planet, { state: 'swinging', bx: planet.x + 20, by: planet.length }));
+  mutate(game.world);
+  const camera = createCamera();
+  camera.x = camX;
+  createScene(ctx).render({ game, camera, particles: createParticles(), time: 1.3, lang: 'en', muted: false, debug });
+  return log;
+}
+
+function filledPaths(log, color) {
+  const paths = [];
+  let points = [];
+  log.forEach((line, i) => {
+    const call = /^(\w+)\((.*)\)$/.exec(line);
+    if (call?.[1] === 'beginPath') points = [];
+    else if (call && ['moveTo', 'lineTo', 'quadraticCurveTo'].includes(call[1])) {
+      const n = call[2].split(',').map(Number);
+      points.push([n[n.length - 2], n[n.length - 1]]);
+    } else if (line === `=fillStyle:${color}` && log[i + 1] === 'fill()') paths.push(points);
+  });
+  return paths;
+}
+
+const spread = (values) => Math.max(...values) - Math.min(...values);
+const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+
+test('the space theme paints lilac paper with a darker wash at the top and a lilac grid', () => {
+  const { ctx, log } = recordingContext();
+  const theme = createSpaceTheme(ctx);
+  assert.equal(theme.paper, '#EDE8FB');
+  assert.deepEqual(theme.grid, { minor: '#D9D2F2', major: '#C6BCEA' });
+  theme.drawWash();
+  const bands = [];
+  let style = null;
+  for (const line of log) {
+    if (line.startsWith('=fillStyle:')) style = line.slice('=fillStyle:'.length);
+    const rect = /^fillRect\((.*)\)$/.exec(line);
+    if (rect) bands.push({ style, rect: rect[1].split(',').map(Number) });
+  }
+  assert.ok(bands.length >= 8, 'the wash is a stack of bands');
+  assert.equal(bands[0].style, '#C9BEEE');
+  assert.equal(bands.at(-1).style, '#EDE8FB');
+  assert.equal(bands[0].rect[1], 0);
+  bands.slice(1).forEach(({ rect }, i) => assert.ok(rect[1] <= bands[i].rect[1] + bands[i].rect[3], 'bands leave no gap'));
+  const last = bands.at(-1).rect;
+  assert.ok(last[1] + last[3] >= 540);
+  bands.slice(1).forEach(({ style: next }, i) => {
+    const from = channels(bands[i].style);
+    channels(next).forEach((value, c) => assert.ok(value >= from[c], 'each band is lighter than the one above'));
+  });
+});
+
+test('the scene paints the wash before the grid and gives each theme its own grid colours', () => {
+  const space = renderSpace();
+  const meadow = (() => {
+    const { ctx, log } = recordingContext();
+    const game = createGame(levels);
+    game.state = 'playing';
+    createScene(ctx).render({ game, camera: createCamera(), particles: createParticles(), time: 1.3, lang: 'en', muted: false });
+    return log;
+  })();
+  const at = (log, line) => log.indexOf(line);
+  assert.ok(at(space, '=fillStyle:#EDE8FB') < at(space, '=fillStyle:#C9BEEE'));
+  assert.ok(at(space, '=fillStyle:#C9BEEE') < at(space, '=strokeStyle:#D9D2F2'));
+  assert.ok(at(space, '=strokeStyle:#D9D2F2') < at(space, '=strokeStyle:#C6BCEA'));
+  assert.ok(!space.includes(`=strokeStyle:${COLORS.gridMinor}`) && !space.includes(`=strokeStyle:${COLORS.gridMajor}`));
+  assert.ok(meadow.includes(`=strokeStyle:${COLORS.gridMinor}`) && meadow.includes(`=strokeStyle:${COLORS.gridMajor}`));
+  assert.ok(!meadow.includes('=strokeStyle:#D9D2F2') && !meadow.includes('=fillStyle:#C9BEEE'));
+});
+
+test('the space backdrop doodles twinkling stars, white dots and far planets, and keeps one layout per level', () => {
+  const { ctx, log } = recordingContext();
+  const theme = createSpaceTheme(ctx);
+  const draw = (level, camX, time) => {
+    log.length = 0;
+    setBoilTime(time);
+    theme.drawBackdrop(level, camX, time);
+    return [...log];
+  };
+  const seen = new Set();
+  for (const camX of [0, 1200, 2400, 3600]) draw(spaceLevel, camX, 0.5).forEach((line) => seen.add(line));
+  for (const color of ['#FFE58A', '#FFFFFF', '#F7C873', '#9FD3C7']) assert.ok(seen.has(`=fillStyle:${color}`), `the backdrop paints ${color}`);
+
+  const first = draw(spaceLevel, 0, 0.5);
+  assert.notDeepEqual(draw(spaceLevel, 0, 0.6), first, 'the stars twinkle with time');
+  assert.deepEqual(draw({ ...spaceLevel, width: 90000 }, 0, 0.5), first, 'a level keeps its first layout');
+  assert.notDeepEqual(draw({ ...spaceLevel, id: 'other' }, 0, 0.5), first, 'another level id has another layout');
+  const fresh = recordingContext();
+  setBoilTime(0.5);
+  createSpaceTheme(fresh.ctx).drawBackdrop({ ...spaceLevel, width: 90000 }, 0, 0.5);
+  assert.notDeepEqual(fresh.log, first, 'the layout does depend on the level, so the cache is what kept it');
+});
+
+test('space tiles are moon rock with a wavy top and craters, and one-way tiles are floating rock slabs', () => {
+  const { ctx, log } = recordingContext();
+  createSpaceTheme(ctx).drawTiles(spaceLevel, 0);
+  assert.ok(fillsOf(log, '#D5CFE6') > 0);
+  const top = 11 * TILE;
+  const [ground] = filledPaths(log, '#D5CFE6').sort((a, b) => spread(b.map(([x]) => x)) - spread(a.map(([x]) => x)));
+  const surface = ground.filter(([, y]) => y < top + 2).map(([, y]) => y);
+  assert.ok(spread(surface) > 3, 'the surface of the rock waves');
+  assert.ok(Math.min(...surface) >= top - 6);
+  const rounds = filledPaths(log, '#BDB4D6');
+  const slabs = rounds.filter((path) => spread(path.map(([x]) => x)) > 60);
+  assert.equal(slabs.length, 1, 'the one slab at columns 20 and 21');
+  assert.ok(spread(slabs[0].map(([x]) => x)) < 2 * TILE);
+  assert.ok(rounds.length - slabs.length > 3, 'craters dot the rock');
+});
+
+test('the space goal is the rocket, locked or not, and lifting off', () => {
+  const goal = { x: 1050, y: 450 };
+  const through = (draw) => {
+    const { ctx, log } = recordingContext();
+    setBoilTime(1.3);
+    draw(ctx);
+    return log;
+  };
+  for (const [state, extra, locked] of [['locked', {}, true], ['free', {}, false], ['launching', { launch: 0.8 }, false]]) {
+    const own = through((ctx) => createSpaceTheme(ctx).drawGoal({ ...goal, ...extra }, 0.4, false, locked));
+    assert.deepEqual(own, through((ctx) => drawRocket(ctx, { ...goal, ...extra }, 0.4, locked)), `${state} rocket`);
+    assert.ok(own.length > 50);
+  }
+  assert.notDeepEqual(
+    through((ctx) => createSpaceTheme(ctx).drawGoal(goal, 0.4, false, true)),
+    through((ctx) => createSpaceTheme(ctx).drawGoal(goal, 0.4, false, false)),
+  );
+});
+
+test('the scene renders a space fixture level, with every savepoint flag, step, planet and the saucer', () => {
+  const full = renderSpace();
+  const flagless = renderSpace((w) => { w.savepoints = []; });
+  assert.equal(fillsOf(full, COLORS.crown) - fillsOf(flagless, COLORS.crown), 2, 'one flag per savepoint');
+  const raised = renderSpace((w) => { w.savepoints[0].reached = true; });
+  assert.equal(fillsOf(raised, COLORS.banner) - fillsOf(full, COLORS.banner), 1, 'a reached savepoint flies its banner');
+  assert.equal(fillsOf(full, COLORS.stoneShade) - fillsOf(raised, COLORS.stoneShade), 1, 'a waiting savepoint shows its grey flag');
+
+  const stepless = renderSpace((w) => { w.steps = []; });
+  assert.ok(full.length > stepless.length);
+  assert.deepEqual(renderSpace((w) => { w.steps[1].state = 'gone'; }), renderSpace((w) => { w.steps.splice(1, 1); }), 'a gone step is not drawn');
+  assert.ok(renderSpace((w) => { w.steps[1].state = 'wobble'; }).length >= full.length);
+
+  const planetless = renderSpace((w) => { w.planets = []; });
+  assert.ok(full.length > planetless.length);
+  assert.deepEqual(renderSpace((w) => { w.planets.forEach((planet) => Object.assign(planet, { state: 'up', bx: planet.x, by: 0 })); }), planetless, 'a planet that is still up is not drawn');
+  assert.ok(renderSpace((w) => { w.planets[0].state = 'lowering'; }).length > planetless.length, 'a lowering planet is drawn');
+
+  const saucerless = renderSpace((w) => { w.saucer = null; });
+  assert.equal(fillsOf(full, COLORS.saucer) - fillsOf(saucerless, COLORS.saucer), 1);
+  assert.ok(renderSpace((w) => { w.saucer.waiting = 0; }).length !== full.length, 'the saucer shows how many aliens wait');
+});
+
+test('the chicken is not drawn while inRocket', () => {
+  const aboard = (inRocket) => renderSpace((w) => Object.assign(w.player, { shield: true, bubble: true, bubbleTime: 10, inRocket }));
+  const walking = aboard(undefined);
+  const lifted = aboard(true);
+  assert.ok(fillsOf(walking, COLORS.chicken) > fillsOf(lifted, COLORS.chicken), 'no chicken');
+  assert.ok(fillsOf(walking, COLORS.shield) > 0 && fillsOf(lifted, COLORS.shield) === 0, 'no shield');
+  assert.equal(fillsOf(walking, COLORS.bubble) - fillsOf(lifted, COLORS.bubble), 1, 'no bubble');
+});
+
+test('debug mode boxes the standing steps, the lowered planets and the saucer', () => {
+  const boxes = (mutate) => renderSpace(mutate, { debug: true }).filter((line) => line.startsWith('strokeRect(')).length;
+  const bare = boxes((w) => Object.assign(w, { steps: [], planets: [], saucer: null }));
+  const all = boxes(() => {});
+  assert.equal(all - bare, 2 + 2 + 1);
+  assert.equal(boxes((w) => { w.steps[0].state = 'gone'; }), all - 1);
+  assert.equal(boxes((w) => { w.planets[0].state = 'up'; }), all - 1);
+  assert.equal(boxes((w) => { w.saucer = null; }), all - 1);
+});
+
+const bubbleLog = (extra, time = 0.15) => {
+  const { ctx, log } = recordingContext();
+  setBoilTime(time);
+  drawPlayerBubble(ctx, { x: 550, y: 400, h: 40, ...extra }, time);
+  return log;
+};
+
+const bubbleWidth = (log) => {
+  const xs = [];
+  for (const line of log.slice(0, log.indexOf('fill()'))) {
+    const call = /^(?:moveTo|lineTo|quadraticCurveTo)\((.*)\)$/.exec(line);
+    if (call) xs.push(call[1].split(',').map(Number).at(-2));
+  }
+  return spread(xs);
+};
+
+test('the timed bubble shrinks and blinks in its last seconds; the sea bubble looks as before', () => {
+  const before = (ctx, player, time, seed = 921) => {
+    const cx = player.x;
+    const cy = player.y - player.h / 2 - 4;
+    const wobble = Math.sin(time * 6) * 1.6;
+    inkEllipse(ctx, cx, cy, 32 + wobble, 34 - wobble, { fill: COLORS.bubble, stroke: COLORS.bubbleInk, width: 2.2, seed });
+    inkLine(ctx, [[cx - 20, cy - 12], [cx - 14, cy - 22], [cx - 5, cy - 27]], { stroke: COLORS.paper, width: 2.6, seed: seed + 1 });
+  };
+  for (const time of [0.05, 0.15, 0.6]) {
+    const { ctx, log } = recordingContext();
+    setBoilTime(time);
+    before(ctx, { x: 550, y: 400, h: 40 }, time);
+    for (const extra of [{}, { bubbleTime: undefined }, { bubbleTime: 0 }, { bubbleTime: 10 }, { bubbleTime: 20 }]) {
+      assert.deepEqual(bubbleLog(extra, time), log, `a bubble with ${JSON.stringify(extra)} at ${time} looks like the sea bubble`);
+    }
+  }
+
+  const full = bubbleWidth(bubbleLog({ bubbleTime: 10 }));
+  for (const left of [2, 0.5, 0.05]) {
+    const scale = 0.6 + (0.4 * left) / 4;
+    assert.ok(Math.abs(bubbleWidth(bubbleLog({ bubbleTime: left })) / full - scale) < 0.05, `${left} s left scales the bubble to ${scale}`);
+  }
+  assert.ok(Math.abs(bubbleWidth(bubbleLog({ bubbleTime: 4 })) / full - 1) < 0.02);
+
+  const shown = bubbleLog({ bubbleTime: 2 }, 0.15);
+  const hidden = bubbleLog({ bubbleTime: 2 }, 0.05);
+  assert.ok(!shown.some((line) => line.startsWith('=globalAlpha')), 'blink: on beat');
+  assert.ok(hidden.includes('=globalAlpha:0.35') && hidden.at(-1) === '=globalAlpha:1', 'blink: off beat dims the bubble and restores the alpha');
+  assert.ok(!bubbleLog({ bubbleTime: 10 }, 0.05).some((line) => line.startsWith('=globalAlpha')), 'no blink before the last seconds');
 });

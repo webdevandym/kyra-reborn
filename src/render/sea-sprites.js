@@ -1,4 +1,4 @@
-import { COLORS, FISH, SHARK } from '../config.js';
+import { COLORS, FISH, SHARK, BUBBLE } from '../config.js';
 import { inkShape, inkEllipse, inkLine, inkPoly } from './ink.js';
 import { drawGem, drawStar } from './sprites.js';
 import { INK_W, dot, flip } from './kit.js';
@@ -110,11 +110,17 @@ export function drawBubble(ctx, bubble, time, seed = 901) {
 }
 
 export function drawPlayerBubble(ctx, player, time, seed = 921) {
+  const left = player.bubbleTime;
+  const fading = left > 0 && left <= BUBBLE.flickerTime;
+  const k = fading ? 0.6 + (0.4 * left) / BUBBLE.flickerTime : 1;
+  const dim = fading && Math.floor(time * 10) % 2 === 0;
   const cx = player.x;
   const cy = player.y - player.h / 2 - 4;
   const wobble = Math.sin(time * 6) * 1.6;
-  inkEllipse(ctx, cx, cy, 32 + wobble, 34 - wobble, { fill: COLORS.bubble, stroke: COLORS.bubbleInk, width: 2.2, seed });
-  inkLine(ctx, [[cx - 20, cy - 12], [cx - 14, cy - 22], [cx - 5, cy - 27]], { stroke: COLORS.paper, width: 2.6, seed: seed + 1 });
+  if (dim) ctx.globalAlpha = 0.35;
+  inkEllipse(ctx, cx, cy, (32 + wobble) * k, (34 - wobble) * k, { fill: COLORS.bubble, stroke: COLORS.bubbleInk, width: 2.2, seed });
+  inkLine(ctx, [[cx - 20 * k, cy - 12 * k], [cx - 14 * k, cy - 22 * k], [cx - 5 * k, cy - 27 * k]], { stroke: COLORS.paper, width: 2.6, seed: seed + 1 });
+  if (dim) ctx.globalAlpha = 1;
 }
 
 export function drawTealCrystal(ctx, crystal, time, seed = 941) {
